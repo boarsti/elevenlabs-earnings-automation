@@ -9,6 +9,7 @@ service-account.json
 xcuserdata/
 DerivedData/
 .build/
+.claude/*.lock
 
 # Persoenliche Recherche-/Strategiedokumente - gehoeren nicht ins (oeffentliche) Repo
 # (Sicherheits-Audit 19.08.2026)
