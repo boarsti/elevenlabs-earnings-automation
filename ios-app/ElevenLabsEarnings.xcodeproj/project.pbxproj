@@ -1,0 +1,575 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		137C1208303515E200C0FEA9 /* EarningsData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C11FF303515E200C0FEA9 /* EarningsData.swift */; };
+		137C1209303515E200C0FEA9 /* ChartBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C1200303515E200C0FEA9 /* ChartBuilder.swift */; };
+		137C120A303515E200C0FEA9 /* EarningsClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C1201303515E200C0FEA9 /* EarningsClient.swift */; };
+		137C120B303515E200C0FEA9 /* Formatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C1202303515E200C0FEA9 /* Formatting.swift */; };
+		137C120C303515E200C0FEA9 /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C1203303515E200C0FEA9 /* OverviewView.swift */; };
+		137C120D303515E200C0FEA9 /* PayoutsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C1204303515E200C0FEA9 /* PayoutsView.swift */; };
+		137C120E303515E200C0FEA9 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C1205303515E200C0FEA9 /* DashboardView.swift */; };
+		137C120F303515E200C0FEA9 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C1206303515E200C0FEA9 /* HistoryView.swift */; };
+		137C1210303515E200C0FEA9 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C1207303515E200C0FEA9 /* Config.swift */; };
+		137C12183035169900C0FEA9 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 137C12173035169900C0FEA9 /* WidgetKit.framework */; };
+		137C121A3035169900C0FEA9 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 137C12193035169900C0FEA9 /* SwiftUI.framework */; };
+		137C12213035169A00C0FEA9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 137C12203035169A00C0FEA9 /* Assets.xcassets */; };
+		137C12253035169A00C0FEA9 /* ElevenLabsEarningsWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 137C12153035169900C0FEA9 /* ElevenLabsEarningsWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		137C122C3035176D00C0FEA9 /* EarningsWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C122A3035176D00C0FEA9 /* EarningsWidgetBundle.swift */; };
+		137C122D3035176D00C0FEA9 /* EarningsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C122B3035176D00C0FEA9 /* EarningsWidget.swift */; };
+		137C122E3035186800C0FEA9 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C1207303515E200C0FEA9 /* Config.swift */; };
+		137C122F3035187400C0FEA9 /* EarningsClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C1201303515E200C0FEA9 /* EarningsClient.swift */; };
+		137C12303035187900C0FEA9 /* Formatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C1202303515E200C0FEA9 /* Formatting.swift */; };
+		137C12313035189200C0FEA9 /* EarningsData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137C11FF303515E200C0FEA9 /* EarningsData.swift */; };
+		13B2AF02303512A300A708D2 /* ElevenLabsEarningsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13B2AF01303512A300A708D2 /* ElevenLabsEarningsApp.swift */; };
+		13B2AF06303512A400A708D2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B2AF05303512A400A708D2 /* Assets.xcassets */; };
+		13B2AF09303512A400A708D2 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B2AF08303512A400A708D2 /* Preview Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		137C12233035169A00C0FEA9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 13B2AEF6303512A300A708D2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 137C12143035169900C0FEA9;
+			remoteInfo = ElevenLabsEarningsWidgetExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		137C12293035169A00C0FEA9 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				137C12253035169A00C0FEA9 /* ElevenLabsEarningsWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		137C11FF303515E200C0FEA9 /* EarningsData.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EarningsData.swift; sourceTree = "<group>"; };
+		137C1200303515E200C0FEA9 /* ChartBuilder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ChartBuilder.swift; sourceTree = "<group>"; };
+		137C1201303515E200C0FEA9 /* EarningsClient.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EarningsClient.swift; sourceTree = "<group>"; };
+		137C1202303515E200C0FEA9 /* Formatting.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Formatting.swift; sourceTree = "<group>"; };
+		137C1203303515E200C0FEA9 /* OverviewView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
+		137C1204303515E200C0FEA9 /* PayoutsView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PayoutsView.swift; sourceTree = "<group>"; };
+		137C1205303515E200C0FEA9 /* DashboardView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		137C1206303515E200C0FEA9 /* HistoryView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		137C1207303515E200C0FEA9 /* Config.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Config.swift; sourceTree = "<group>"; };
+		137C12153035169900C0FEA9 /* ElevenLabsEarningsWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ElevenLabsEarningsWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		137C12173035169900C0FEA9 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		137C12193035169900C0FEA9 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		137C12203035169A00C0FEA9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		137C12223035169A00C0FEA9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		137C122A3035176D00C0FEA9 /* EarningsWidgetBundle.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EarningsWidgetBundle.swift; sourceTree = "<group>"; };
+		137C122B3035176D00C0FEA9 /* EarningsWidget.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EarningsWidget.swift; sourceTree = "<group>"; };
+		13B2AEFE303512A300A708D2 /* ElevenLabsEarnings.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ElevenLabsEarnings.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		13B2AF01303512A300A708D2 /* ElevenLabsEarningsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElevenLabsEarningsApp.swift; sourceTree = "<group>"; };
+		13B2AF05303512A400A708D2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		13B2AF08303512A400A708D2 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		137C12123035169900C0FEA9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				137C121A3035169900C0FEA9 /* SwiftUI.framework in Frameworks */,
+				137C12183035169900C0FEA9 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		13B2AEFB303512A300A708D2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		137C12163035169900C0FEA9 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				137C12173035169900C0FEA9 /* WidgetKit.framework */,
+				137C12193035169900C0FEA9 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		137C121B3035169900C0FEA9 /* ElevenLabsEarningsWidget */ = {
+			isa = PBXGroup;
+			children = (
+				137C122B3035176D00C0FEA9 /* EarningsWidget.swift */,
+				137C122A3035176D00C0FEA9 /* EarningsWidgetBundle.swift */,
+				137C12203035169A00C0FEA9 /* Assets.xcassets */,
+				137C12223035169A00C0FEA9 /* Info.plist */,
+			);
+			path = ElevenLabsEarningsWidget;
+			sourceTree = "<group>";
+		};
+		13B2AEF5303512A300A708D2 = {
+			isa = PBXGroup;
+			children = (
+				13B2AF00303512A300A708D2 /* ElevenLabsEarnings */,
+				137C121B3035169900C0FEA9 /* ElevenLabsEarningsWidget */,
+				137C12163035169900C0FEA9 /* Frameworks */,
+				13B2AEFF303512A300A708D2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		13B2AEFF303512A300A708D2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				13B2AEFE303512A300A708D2 /* ElevenLabsEarnings.app */,
+				137C12153035169900C0FEA9 /* ElevenLabsEarningsWidgetExtension.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		13B2AF00303512A300A708D2 /* ElevenLabsEarnings */ = {
+			isa = PBXGroup;
+			children = (
+				137C1200303515E200C0FEA9 /* ChartBuilder.swift */,
+				137C1207303515E200C0FEA9 /* Config.swift */,
+				137C1205303515E200C0FEA9 /* DashboardView.swift */,
+				137C1201303515E200C0FEA9 /* EarningsClient.swift */,
+				137C11FF303515E200C0FEA9 /* EarningsData.swift */,
+				137C1202303515E200C0FEA9 /* Formatting.swift */,
+				137C1206303515E200C0FEA9 /* HistoryView.swift */,
+				137C1203303515E200C0FEA9 /* OverviewView.swift */,
+				137C1204303515E200C0FEA9 /* PayoutsView.swift */,
+				13B2AF01303512A300A708D2 /* ElevenLabsEarningsApp.swift */,
+				13B2AF05303512A400A708D2 /* Assets.xcassets */,
+				13B2AF07303512A400A708D2 /* Preview Content */,
+			);
+			path = ElevenLabsEarnings;
+			sourceTree = "<group>";
+		};
+		13B2AF07303512A400A708D2 /* Preview Content */ = {
+			isa = PBXGroup;
+			children = (
+				13B2AF08303512A400A708D2 /* Preview Assets.xcassets */,
+			);
+			path = "Preview Content";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		137C12143035169900C0FEA9 /* ElevenLabsEarningsWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 137C12263035169A00C0FEA9 /* Build configuration list for PBXNativeTarget "ElevenLabsEarningsWidgetExtension" */;
+			buildPhases = (
+				137C12113035169900C0FEA9 /* Sources */,
+				137C12123035169900C0FEA9 /* Frameworks */,
+				137C12133035169900C0FEA9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ElevenLabsEarningsWidgetExtension;
+			productName = ElevenLabsEarningsWidgetExtension;
+			productReference = 137C12153035169900C0FEA9 /* ElevenLabsEarningsWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		13B2AEFD303512A300A708D2 /* ElevenLabsEarnings */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 13B2AF0C303512A400A708D2 /* Build configuration list for PBXNativeTarget "ElevenLabsEarnings" */;
+			buildPhases = (
+				13B2AEFA303512A300A708D2 /* Sources */,
+				13B2AEFB303512A300A708D2 /* Frameworks */,
+				13B2AEFC303512A300A708D2 /* Resources */,
+				137C12293035169A00C0FEA9 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				137C12243035169A00C0FEA9 /* PBXTargetDependency */,
+			);
+			name = ElevenLabsEarnings;
+			productName = ElevenLabsEarnings;
+			productReference = 13B2AEFE303512A300A708D2 /* ElevenLabsEarnings.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		13B2AEF6303512A300A708D2 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1540;
+				LastUpgradeCheck = 1540;
+				TargetAttributes = {
+					137C12143035169900C0FEA9 = {
+						CreatedOnToolsVersion = 15.4;
+						LastSwiftMigration = 1540;
+					};
+					13B2AEFD303512A300A708D2 = {
+						CreatedOnToolsVersion = 15.4;
+					};
+				};
+			};
+			buildConfigurationList = 13B2AEF9303512A300A708D2 /* Build configuration list for PBXProject "ElevenLabsEarnings" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 13B2AEF5303512A300A708D2;
+			productRefGroup = 13B2AEFF303512A300A708D2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				13B2AEFD303512A300A708D2 /* ElevenLabsEarnings */,
+				137C12143035169900C0FEA9 /* ElevenLabsEarningsWidgetExtension */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		137C12133035169900C0FEA9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				137C12213035169A00C0FEA9 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		13B2AEFC303512A300A708D2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				13B2AF09303512A400A708D2 /* Preview Assets.xcassets in Resources */,
+				13B2AF06303512A400A708D2 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		137C12113035169900C0FEA9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				137C12313035189200C0FEA9 /* EarningsData.swift in Sources */,
+				137C12303035187900C0FEA9 /* Formatting.swift in Sources */,
+				137C122D3035176D00C0FEA9 /* EarningsWidget.swift in Sources */,
+				137C122F3035187400C0FEA9 /* EarningsClient.swift in Sources */,
+				137C122C3035176D00C0FEA9 /* EarningsWidgetBundle.swift in Sources */,
+				137C122E3035186800C0FEA9 /* Config.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		13B2AEFA303512A300A708D2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				137C120B303515E200C0FEA9 /* Formatting.swift in Sources */,
+				137C120E303515E200C0FEA9 /* DashboardView.swift in Sources */,
+				137C120C303515E200C0FEA9 /* OverviewView.swift in Sources */,
+				137C1209303515E200C0FEA9 /* ChartBuilder.swift in Sources */,
+				137C120A303515E200C0FEA9 /* EarningsClient.swift in Sources */,
+				137C1208303515E200C0FEA9 /* EarningsData.swift in Sources */,
+				13B2AF02303512A300A708D2 /* ElevenLabsEarningsApp.swift in Sources */,
+				137C1210303515E200C0FEA9 /* Config.swift in Sources */,
+				137C120F303515E200C0FEA9 /* HistoryView.swift in Sources */,
+				137C120D303515E200C0FEA9 /* PayoutsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		137C12243035169A00C0FEA9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 137C12143035169900C0FEA9 /* ElevenLabsEarningsWidgetExtension */;
+			targetProxy = 137C12233035169A00C0FEA9 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		137C12273035169A00C0FEA9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = UJRH4F42KD;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ElevenLabsEarningsWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ElevenLabsEarningsWidget;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = thorstenschmidt.com.ElevenLabsEarnings.ElevenLabsEarningsWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		137C12283035169A00C0FEA9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = UJRH4F42KD;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ElevenLabsEarningsWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ElevenLabsEarningsWidget;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = thorstenschmidt.com.ElevenLabsEarnings.ElevenLabsEarningsWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		13B2AF0A303512A400A708D2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.5;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		13B2AF0B303512A400A708D2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.5;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		13B2AF0D303512A400A708D2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "\"ElevenLabsEarnings/Preview Content\"";
+				DEVELOPMENT_TEAM = UJRH4F42KD;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = thorstenschmidt.com.ElevenLabsEarnings;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		13B2AF0E303512A400A708D2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "\"ElevenLabsEarnings/Preview Content\"";
+				DEVELOPMENT_TEAM = UJRH4F42KD;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = thorstenschmidt.com.ElevenLabsEarnings;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		137C12263035169A00C0FEA9 /* Build configuration list for PBXNativeTarget "ElevenLabsEarningsWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				137C12273035169A00C0FEA9 /* Debug */,
+				137C12283035169A00C0FEA9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		13B2AEF9303512A300A708D2 /* Build configuration list for PBXProject "ElevenLabsEarnings" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				13B2AF0A303512A400A708D2 /* Debug */,
+				13B2AF0B303512A400A708D2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		13B2AF0C303512A400A708D2 /* Build configuration list for PBXNativeTarget "ElevenLabsEarnings" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				13B2AF0D303512A400A708D2 /* Debug */,
+				13B2AF0E303512A400A708D2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 13B2AEF6303512A300A708D2 /* Project object */;
+}
