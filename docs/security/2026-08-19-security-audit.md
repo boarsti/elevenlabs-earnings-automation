@@ -1,0 +1,99 @@
+# Security-Audit — ElevenLabs Einnahmen Dashboard
+
+**Datum:** 19.08.2026
+**Anlass:** Nutzer-Anfrage nach Prüfung auf Hacker-Zugriff/Manipulation/Schaden, nachdem das GitHub-Repo öffentlich gemacht wurde (siehe Design-Doku, Abschnitt "GitHub Actions Zuverlässigkeit").
+**Methode:** Keine Theorie — jeder Punkt wurde an der echten, aktuellen Konfiguration verifiziert (GitHub-API, Google-Sheets-Freigabe, Git-Historie, Apps-Script-Deployment).
+
+Betrachtete Angriffsflächen/Perspektiven (durchnummeriert, nicht alle sind eigenständige Personas — manche Blickwinkel führen zum selben technischen Fund):
+
+---
+
+## ✅ Bereits sicher (verifiziert, kein Handlungsbedarf)
+
+**1. Secret-Leck in der Git-Historie ("ich durchsuche jeden alten Commit nach Tokens")**
+Geprüft: `git log --all -p` über die komplette Historie von `Code.gs` und `index.html`. Ergebnis: An **keiner** Stelle der Historie steht das echte `ACCESS_TOKEN` oder `BRIDGE_TOKEN` — überall nur die Platzhalter (`HIER_EIGENES_GEHEIMES_TOKEN_EINTRAGEN` etc.). Das lokale Backup/Restore-Verfahren beim Pushen hat durchgehend funktioniert.
+**Status: sauber.**
+
+**2. Secrets aus GitHub Actions abgreifen über einen bösartigen Fork-Pull-Request**
+Ein klassischer Angriff auf öffentliche Repos: Ein Angreifer öffnet einen PR aus einem Fork, der Workflow läuft automatisch mit und ein manipulierter Schritt liest `secrets.*` aus.
+Geprüft: `.github/workflows/collect.yml` hat **nur** `schedule` und `workflow_dispatch` als Trigger — **kein** `pull_request`/`pull_request_target`. Ein fremder PR kann diesen Workflow gar nicht auslösen.
+**Status: sicher, kein Handlungsbedarf.**
+
+**3. Google Sheet direkt manipulierbar/lesbar für Fremde**
+Geprüft über den "Freigeben"-Dialog: Sheet ist **"Für 1 Person freigegeben"** — nicht "Jeder mit Link". Ein Angreifer kann die Rohdaten nicht direkt in Google Sheets öffnen oder verändern, selbst wenn er die Tabellen-ID kennt.
+**Status: sicher.**
+
+**4. GitHub Secrets (`SPREADSHEET_ID`, `ELEVENLABS_STORAGE_STATE`, `GOOGLE_SERVICE_ACCOUNT_JSON`) im Klartext einsehbar**
+GitHub Secrets sind verschlüsselt gespeichert und nach dem Anlegen für niemanden (auch nicht den Owner) über UI/API wieder auslesbar — nur nutzbar innerhalb eines Workflow-Laufs, und GitHub redigiert Secret-Werte automatisch aus Logs.
+**Status: sicher**, solange (a) niemand außer dir Schreibzugriff aufs Repo hat und (b) Punkt 2 (kein PR-Trigger) weiter gilt.
+
+**5. Schreibender Zugriff über die Apps-Script-Bridge**
+`doGet()` in `Code.gs` liest ausschließlich (`SpreadsheetApp...getValues()`), es gibt keinen `doPost` und keine Schreibfunktion. Selbst mit gültigem Token könnte ein Angreifer über diese Schnittstelle **nichts verändern**, nur lesen.
+**Status: sicher.**
+
+---
+
+## ⚠️ Echte Funde — behoben
+
+**6. Private Geschäfts-/Recherchedokumente im öffentlichen Repo**
+Fund: `1st prompt.rtf` und 5 ChatGPT-Export-Dateien (Umsatzprognosen, Marktanalyse, USP-Strategie) lagen **committed und gepusht** im öffentlichen Repo — für jeden auf GitHub einsehbar.
+**Behoben (19.08.2026, Commit `173795a`):** Aus der Git-Nachverfolgung entfernt (`git rm --cached`), lokal bleiben die Dateien erhalten, `.gitignore` verhindert künftiges erneutes Hinzufügen. Vom aktuellen `main`-Branch aus nicht mehr abrufbar.
+**Restrisiko:** Die Dateien stehen weiterhin in **älteren Commits** der Historie (z.B. über `git log` oder direkten Commit-Link abrufbar) und könnten bereits von GitHub/Suchmaschinen zwischengespeichert worden sein, solange das Repo öffentlich war. Eine vollständige Entfernung erfordert ein Neuschreiben der Historie (`git filter-repo` + Force-Push) — das ist ein einschneidender, nicht rückgängig zu machender Eingriff, den ich **nicht eigenständig ausführe**. Deine Entscheidung:
+  - **Option A:** Historie bereinigen (force-push, danach müssten alle lokalen Kopien neu geklont werden)
+  - **Option B:** Repo kurzzeitig auf privat stellen, bereinigen, dann wieder public (kollidiert mit dem GitHub-Actions-Zuverlässigkeits-Fix von vorhin)
+  - **Option C:** So belassen, da der Inhalt (Umsatzprognosen/Marktanalyse) zwar privat, aber nicht hochsensibel (keine Zugangsdaten) ist
+
+---
+
+## 🟡 Bekannte, akzeptierte Design-Entscheidungen (kein Bug, aber wichtig zu verstehen)
+
+**7. Apps-Script-Web-App: "Wer hat Zugriff: Jeder"**
+Die Bridge ist absichtlich für "Jeder" freigegeben (Google verlangt das für einen Web-App-Aufruf ohne eigenes Google-Login). Schutz erfolgt **ausschließlich** über das `ACCESS_TOKEN` als URL-Parameter (`?token=...`).
+
+**8. Token wird als URL-Parameter übertragen, nicht als Header**
+Folge: Der Token kann über Browser-Verlauf, Autovervollständigung, oder (falls die Seite jemals fremde Ressourcen nachlädt) über `Referer`-Header an Dritte durchsickern. Aktuell lädt das Dashboard keine fremden Ressourcen, die den Referer weiterreichen würden — Risiko ist real, aber aktuell klein.
+
+**9. Token liegt im Klartext im clientseitigen JavaScript (`index.html`, `Config.swift`)**
+Unvermeidbar bei einer statischen HTML-Seite ohne eigenen Server/Backend — jeder mit Zugriff auf die Datei (oder "Seitenquelltext anzeigen" im Browser) sieht den Token. Da die Seite nur lokal (`localhost`) läuft und nicht öffentlich gehostet wird, ist die Angriffsfläche auf "wer hat Zugriff auf diesen Mac" begrenzt.
+
+**10. Kein Rate-Limiting auf der Bridge**
+Wer den Token+URL kennt, könnte die Schnittstelle beliebig oft aufrufen (z.B. Skript-Loop). Google Apps Script hat eigene Tages-Kontingente; im schlimmsten Fall würde das Kontingent aufgebraucht (Dashboard zeigt dann Fehler), aber keine Daten würden beschädigt.
+
+**11. Token ist statisch, kein Ablaufdatum, keine automatische Rotation**
+Ein einmal geleaktes Token bleibt gültig, bis er manuell geändert wird.
+
+**12. PIN-Sperre (5651) ist reine UI-Verschleierung, keine echte Zugriffskontrolle**
+Wie ursprünglich gewünscht ("Bildschirmschoner"): Die Daten werden im Hintergrund weiter geladen, das Overlay blendet nur die Anzeige aus. Jeder mit Entwicklertools/Seitenquelltext kann die Werte trotzdem auslesen. Das ist **bewusst so gebaut**, keine Sicherheitslücke im eigentlichen Sinn — nur wichtig, sich nicht in falscher Sicherheit zu wiegen.
+
+**13. XSS-Fläche über `innerHTML`-Template-Strings im Dashboard**
+Tabellenzeilen, Insight-Popover etc. werden per Template-String direkt in `innerHTML` geschrieben. Ungefährlich, solange die Datenquelle (dein eigenes, auf 1 Person beschränktes Google Sheet) vertrauenswürdig bleibt — würde erst relevant, falls jemand anderes je Schreibzugriff aufs Sheet bekäme.
+
+---
+
+## 🔵 Nicht abschließend prüfbar (dein GitHub-Login nötig)
+
+**14. Repo-Mitarbeiter/Collaborators** — nicht ohne Authentifizierung per API einsehbar. Bitte selbst prüfen: GitHub-Repo → Settings → Collaborators. Sollte nur dich zeigen.
+
+**15. Branch-Protection auf `main`** — ebenfalls nicht ohne Auth prüfbar. Aktuell vermutlich keine Regeln aktiv (Standard bei neuen Repos) — für ein Solo-Projekt kein akutes Risiko, aber "Require pull request before merge" würde verhindern, dass versehentlich (oder durch ein kompromittiertes Zweitgerät) direkt auf `main` gepusht wird.
+
+**16. 2FA auf deinem GitHub- und Google-Account** — kann ich nicht einsehen. Falls noch nicht aktiv: unbedingt aktivieren, das ist die wirksamste Einzelmaßnahme gegen Kontoübernahme.
+
+---
+
+## 🟠 Weitere Perspektiven (geringes bis mittleres Risiko, dokumentiert)
+
+**17. Lokale Klartext-Secrets auf deinem Mac** (`collector/storageState.json`, echte Tokens in `Code.gs`/`index.html`/`Config.swift`) — durch `.gitignore` korrekt von Git ausgeschlossen, aber liegen unverschlüsselt auf der Festplatte. Risiko nur bei physischem/Fernzugriff auf deinen Mac selbst.
+
+**18. Token wurde in dieser Session sehr oft in Terminal-Befehlen getippt/angezeigt** — landet dadurch in Shell-Historie und ggf. Session-Protokollen. Empfehlung: Token jetzt rotieren (siehe "Nächste Schritte").
+
+**19. Supply-Chain-Risiko der npm-Abhängigkeiten** (`playwright`, `googleapis` u.a. im Collector) — Standard-Risiko wie bei jedem Node-Projekt, nicht speziell für dieses Projekt erhöht. Kein akuter Fund, aber `npm audit` gelegentlich laufen lassen ist sinnvoll.
+
+**20. ElevenLabs-Session (`ELEVENLABS_STORAGE_STATE`) verschafft dauerhaften Zugriff auf deinen echten ElevenLabs-Account** — verschlüsselt als GitHub-Secret gespeichert (siehe Punkt 4), aber im Kompromittierungsfall des Google-Service-Accounts oder GitHub-Repos wäre dies der Punkt mit dem größten potenziellen Schaden (echter Kontozugriff, nicht nur Lesezugriff auf Zahlen). Erhöht die Wichtigkeit von Punkt 16 (2FA) zusätzlich.
+
+---
+
+## Nächste Schritte
+
+- [ ] **Token rotieren** (`ACCESS_TOKEN`/`BRIDGE_TOKEN`) — wird jetzt umgesetzt (neuer Zufallstoken, Code.gs + index.html + iOS Config.swift aktualisiert, neu deployed)
+- [ ] Entscheidung zu Punkt 6 (Git-Historie bereinigen: ja/nein/wie)
+- [ ] Selbst prüfen: Collaborators (Punkt 14), Branch Protection (Punkt 15), 2FA auf GitHub + Google (Punkt 16)
