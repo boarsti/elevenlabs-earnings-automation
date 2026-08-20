@@ -9,6 +9,14 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
+- **Wöchentlicher Email-Report + Branchennews-Sammlung**: montags automatisch eine
+  HTML-Mail mit Wochenzusammenfassung (MailApp, kein neues Secret). Neu: täglich
+  gesammelte, deutsch übersetzte Branchennews (Voicebot.ai, Synthedia, TechCrunch AI,
+  VentureBeat AI) als violette Info-Punkte im "Gesamt"-Chart. ([1024820](../../commit/1024820))
+- **Jahresdiagramm-Feinschliff**: Prognose jetzt auch als gestapelter transparenter
+  Balken-Aufsatz sichtbar, "Vorjahr bis heute"-Linie auf Click-Blau (war auf Orange
+  unsichtbar), deutscher Tausenderpunkt überall. "Alle Auszahlungen": Monatsübersicht/
+  Einzelne-Wochen-Boxen jetzt klar getrennt erkennbar. ([1024820](../../commit/1024820))
 - **Lesbarkeit + Pfeil-Navigation in Balkendiagrammen**: größere Schrift und
   entrümpelter Jahresvergleich, Monatsansicht zeigt jetzt 13 statt 12 Balken
   (Vorjahresmonat direkt vergleichbar) mit optimierter Achsenbeschriftung, neue
