@@ -164,13 +164,15 @@
           <button data-range="total" class="range-btn px-3 py-1 rounded-full">Gesamt</button>
         </div>
       </div>
-      <div class="flex gap-4 items-stretch">
-        <div class="flex-1" style="min-width:0;">
-          <canvas id="historyChart" height="90"></canvas>
+      <div class="flex gap-4" style="height:300px;">
+        <div class="flex-1" style="min-width:0; position:relative;">
+          <canvas id="historyChart"></canvas>
         </div>
-        <div id="dailyBarWrap" class="hidden" style="width:33%; min-width:0;">
+        <div id="dailyBarWrap" class="hidden flex flex-col" style="width:33%; min-width:0;">
           <p class="text-xs muted mb-1">Tagesumsatz (diese Woche)</p>
-          <canvas id="dailyBarChart" height="90"></canvas>
+          <div style="position:relative; flex:1; min-height:0;">
+            <canvas id="dailyBarChart"></canvas>
+          </div>
         </div>
       </div>
     </section>
@@ -272,6 +274,17 @@ async function fetchData() {
   const data = await res.json();
   if (data.error) throw new Error(data.error);
   return data;
+}
+
+// Loest den Collector-Workflow serverseitig ueber die Bridge aus (Nutzer-Feedback
+// 20.08.2026) - der eigentliche GitHub-Token liegt nur in Apps Script, nie hier im
+// Client. Liefert true bei Erfolg, false wenn der Trigger fehlschlug (z.B. Token noch
+// nicht in den Skripteigenschaften gesetzt).
+async function triggerCollector() {
+  const url = `${BRIDGE_URL}?token=${encodeURIComponent(BRIDGE_TOKEN)}&action=triggerCollector`;
+  const res = await fetch(url);
+  const data = await res.json();
+  return !!data.ok;
 }
 
 const deNumberFmt = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -977,6 +990,28 @@ const readoutLinePlugin = {
   },
 };
 
+// Zeigt den $-Wert klein ueber jedem Balken im Tagesumsatz-Chart (Nutzer-Feedback
+// 20.08.2026) - kein chartjs-plugin-datalabels noetig (keine neue CDN-Abhaengigkeit,
+// Projekt-Prinzip "kein Build-Schritt"), stattdessen ein minimales Inline-Plugin.
+const barValueLabelsPlugin = {
+  id: "barValueLabels",
+  afterDatasetsDraw(chartInstance) {
+    const meta = chartInstance.getDatasetMeta(0);
+    const values = chartInstance.data.datasets[0].data;
+    const { ctx } = chartInstance;
+    ctx.save();
+    ctx.fillStyle = "#e7e9f7";
+    ctx.font = "9px sans-serif";
+    ctx.textAlign = "center";
+    meta.data.forEach((bar, i) => {
+      const v = values[i];
+      if (v === null || v === undefined) return;
+      ctx.fillText(`$${Math.round(v)}`, bar.x, bar.y - 4);
+    });
+    ctx.restore();
+  },
+};
+
 function updateChart(range) {
   currentRange = range;
   if (!latestData) return;
@@ -1146,6 +1181,8 @@ function updateChart(range) {
       // Gitternetzlinien waren auf dem dunklen Hintergrund kaum sichtbar
       // (Nutzer-Feedback 18.08.2026) - deutlich sichtbareres Grau/Blau statt der
       // Chart.js-Standardfarbe.
+      responsive: true,
+      maintainAspectRatio: false,
       scales: {
         x: {
           ticks: { maxTicksLimit: 12, color: "#9aa0c7" },
@@ -1172,21 +1209,27 @@ function updateChart(range) {
     const barColors = weekDailyBars.labels.map((_, i) =>
       weekDailyBars.readoutDayIndex !== null && i < weekDailyBars.readoutDayIndex ? "#3355FF" : "#FF8A1F"
     );
+    // Etwas Kopffreiraum ueber dem hoechsten Balken, damit die $-Beschriftung
+    // (barValueLabelsPlugin) nicht mit dem Kartenrand kollidiert.
+    const validBarValues = weekDailyBars.values.filter((v) => v !== null && v !== undefined);
+    const barYMax = validBarValues.length ? Math.max(...validBarValues) * 1.25 : undefined;
     dailyBarChart = new Chart(document.getElementById("dailyBarChart"), {
       type: "bar",
       data: {
         labels: weekDailyBars.labels,
         datasets: [{ data: weekDailyBars.values, backgroundColor: barColors, borderRadius: 4 }],
       },
-      plugins: [readoutLinePlugin],
+      plugins: [readoutLinePlugin, barValueLabelsPlugin],
       options: {
+        responsive: true,
+        maintainAspectRatio: false,
         plugins: {
           legend: { display: false },
           readoutLine: { dayIndex: weekDailyBars.readoutDayIndex },
         },
         scales: {
           x: { ticks: { color: "#9aa0c7", font: { size: 10 } }, grid: { display: false } },
-          y: { ticks: { color: "#9aa0c7" }, grid: { color: "rgba(148, 163, 199, 0.35)" } },
+          y: { suggestedMax: barYMax, ticks: { color: "#9aa0c7" }, grid: { color: "rgba(148, 163, 199, 0.35)" } },
         },
       },
     });
@@ -1253,14 +1296,31 @@ function updateRangeButtonLabels() {
 }
 updateRangeButtonLabels();
 
-// Manueller Refresh: fragt sofort die Bridge (Google Sheet) erneut ab, statt auf den
-// naechsten automatischen Poll zu warten (Nutzer-Feedback 20.08.2026). Holt NUR den
-// zuletzt vom Collector geschriebenen Wert - kann den Collector selbst (die GitHub
-// Action, die ElevenLabs abgreift) nicht vorzeitig auslösen.
+// Manueller Refresh (Nutzer-Feedback 20.08.2026): loest zuerst den Collector-Workflow
+// server-seitig ueber die Bridge aus (siehe triggerCollectorWorkflow() in Code.gs, der
+// GitHub-Token bleibt dabei ausschliesslich in Apps Script), wartet dann die geschaetzte
+// Laufzeit ab (Checkout + npm install + Playwright-Install + Scrape) und holt danach
+// automatisch den frischen Wert von der Bridge.
 document.getElementById("refreshBtn").addEventListener("click", async () => {
   const btn = document.getElementById("refreshBtn");
+  const label = document.getElementById("lastDataPointLabel");
   btn.disabled = true;
   btn.style.opacity = "0.4";
+  let triggered = false;
+  try {
+    triggered = await triggerCollector();
+  } catch (e) {
+    console.error("Konnte Collector nicht auslösen:", e);
+  }
+  if (triggered) {
+    const waitSec = 75; // grobe Schaetzung: Checkout+npm install+Playwright+Scrape
+    for (let remaining = waitSec; remaining > 0; remaining--) {
+      label.textContent = `Collector läuft… Aktualisierung in ${remaining}s`;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  } else {
+    label.textContent = "Collector konnte nicht gestartet werden – hole trotzdem aktuellsten Stand…";
+  }
   await tick();
   btn.disabled = false;
   btn.style.opacity = "1";

@@ -8,9 +8,22 @@
  */
 const ACCESS_TOKEN = "1088d19ba9d9fb5910f0e9b2ee07fea7"; // rotiert am 19.08.2026 (Security-Audit)
 const STALE_AFTER_MINUTES = 90; // an die ~stuendliche GitHub-Actions-Taktung angepasst (Nutzer-Feedback 19.08.2026)
+// GitHub-Repo des Collector-Workflows (siehe .github/workflows/collect.yml) - kein
+// Geheimnis, daher hier direkt im Code statt als Script-Property.
+const GITHUB_REPO = "boarsti/elevenlabs-earnings-automation";
+const GITHUB_WORKFLOW_FILE = "collect.yml";
+const GITHUB_BRANCH = "main";
+
 function doGet(e) {
   if (e?.parameter?.token !== ACCESS_TOKEN) {
     return jsonResponse({ error: "unauthorized" }, 401);
+  }
+  // Manueller Collector-Trigger vom Dashboard-Refresh-Button (Nutzer-Feedback
+  // 20.08.2026): loest den GitHub-Actions-Workflow sofort aus, statt auf den
+  // naechsten Cron-Lauf zu warten. Der GitHub-Token liegt ausschliesslich als
+  // Script-Property (PropertiesService) - nie im Code, nie im Client sichtbar.
+  if (e?.parameter?.action === "triggerCollector") {
+    return triggerCollectorWorkflow();
   }
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const status = readStatus(ss);
@@ -117,6 +130,36 @@ function doGet(e) {
   };
   return jsonResponse(payload, 200);
 }
+
+// Loest ".github/workflows/collect.yml" ueber die GitHub REST API aus
+// (workflow_dispatch). Der Token kommt ausschliesslich aus den Script-Properties
+// (Projekteinstellungen > Skripteigenschaften > GITHUB_PAT) - dort vom Nutzer selbst
+// eingetragen, landet nie im Code oder in der Git-Historie.
+function triggerCollectorWorkflow() {
+  const pat = PropertiesService.getScriptProperties().getProperty("GITHUB_PAT");
+  if (!pat) {
+    return jsonResponse({ ok: false, error: "GITHUB_PAT ist nicht in den Skripteigenschaften gesetzt." }, 500);
+  }
+  const url = `https://api.github.com/repos/${GITHUB_REPO}/actions/workflows/${GITHUB_WORKFLOW_FILE}/dispatches`;
+  const response = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    headers: {
+      Authorization: `Bearer ${pat}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "elevenlabs-earnings-dashboard",
+    },
+    payload: JSON.stringify({ ref: GITHUB_BRANCH }),
+    muteHttpExceptions: true,
+  });
+  const status = response.getResponseCode();
+  // GitHub antwortet bei Erfolg mit 204 No Content (kein Body).
+  if (status === 204) {
+    return jsonResponse({ ok: true }, 200);
+  }
+  return jsonResponse({ ok: false, error: `GitHub-API antwortete mit ${status}: ${response.getContentText()}` }, 502);
+}
+
 function readStatus(ss) {
   const sheet = ss.getSheetByName("Status");
   if (!sheet) return {};
