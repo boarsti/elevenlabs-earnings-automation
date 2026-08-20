@@ -165,20 +165,25 @@
     </section>
 
     <section class="card p-4">
-      <h2 class="font-display font-bold mb-3">Alle Auszahlungen</h2>
-      <div class="max-h-96 overflow-y-auto">
-        <table class="w-full text-sm">
-          <thead class="muted text-left sticky top-0" style="background:var(--card-bg)">
-            <tr><th class="py-1">Woche ab</th><th>KW</th><th>EUR</th><th>Ø/Tag</th><th>Δ Vorwoche</th><th title="Wochenveränderung damals im Vorjahr, rein 2025-intern - kein Vergleich zwischen den Jahren">Δ Vorjahr (damals)</th><th>Status</th></tr>
-          </thead>
-          <tbody id="historyTableBody"></tbody>
-        </table>
+      <button id="payoutToggle" class="w-full flex items-center justify-between text-left">
+        <h2 class="font-display font-bold">Alle Auszahlungen</h2>
+        <span id="payoutToggleLabel" class="muted text-sm font-medium">▸ anzeigen</span>
+      </button>
+      <div id="payoutContent" class="hidden mt-3">
+        <div class="max-h-96 overflow-y-auto">
+          <table class="w-full text-sm">
+            <thead class="muted text-left sticky top-0" style="background:var(--card-bg)">
+              <tr><th class="py-1">Woche ab</th><th>KW</th><th>EUR</th><th>Ø/Tag</th><th>Δ Vorwoche</th><th title="Wochenveränderung damals im Vorjahr, rein 2025-intern - kein Vergleich zwischen den Jahren">Δ Vorjahr (damals)</th><th>Status</th></tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
     <p class="text-center text-xs muted font-num">
       Letzte Aktualisierung: <span id="lastUpdated">—</span>
-      &nbsp;·&nbsp; Nächste Aktualisierung in <span id="countdown">—</span>
+      &nbsp;·&nbsp; Nächster Abrufversuch in <span id="countdown">—</span>
       &nbsp;·&nbsp; Kurs: <span id="fxRate">—</span>
     </p>
   </div>
@@ -246,6 +251,7 @@ setInterval(() => {
 
 let chart;
 let latestData = null;
+let currentSeasonalHints = {}; // dataIndex -> Hinweistext, nur in der "Gesamt"-Ansicht befuellt
 let nextTickAt = Date.now() + POLL_INTERVAL_MS;
 
 async function fetchData() {
@@ -267,20 +273,20 @@ function fmtDateTime(iso) {
 }
 
 function fmtSinceLabel(data) {
-  if (!data.sinceAnchorIso) {
-    const timePart = data.readoutTimeWeekly
-      ? new Date(data.readoutTimeWeekly).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
-      : "";
-    return `Seit gestern, ${timePart}`;
-  }
+  // Leitet "heute"/"gestern"/Datum direkt aus dem exakten Vergleichszeitpunkt ab
+  // (Bugfix 19.08.2026) - robuster als ein serverseitig vorberechnetes "kind"-Enum,
+  // das mit der tatsaechlichen Uhrzeit auseinanderlaufen konnte.
+  if (!data.sinceAnchorIso) return "Seit —";
   const anchor = new Date(data.sinceAnchorIso);
+  const now = new Date();
   const timePart = anchor.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   const dayKey = (d) => d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
-  const anchorKey = dayKey(anchor);
-  const todayKey = dayKey(new Date());
-  const yesterdayKey = dayKey(new Date(Date.now() - 24 * 60 * 60 * 1000));
-  if (anchorKey === todayKey) return `Seit heute, ${timePart}`;
-  if (anchorKey === yesterdayKey) return `Seit gestern, ${timePart}`;
+  const anchorDay = dayKey(anchor);
+  const nowDay = dayKey(now);
+  if (anchorDay === nowDay) return `Seit heute, ${timePart}`;
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (anchorDay === dayKey(yesterday)) return `Seit gestern, ${timePart}`;
   const datePart = anchor.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" });
   return `Seit ${datePart}, ${timePart}`;
 }
@@ -387,6 +393,45 @@ function computeWeekProjection(data) {
     sumEstimate += (avgs[wd] ?? fallback) * fraction;
   }
   return data.thisWeekUsdNet + sumEstimate;
+}
+
+// Saisonale Hinweise fuer einzelne Einbrueche im "Gesamt"-Chart (Nutzer-Feedback
+// 19.08.2026: "warum diese oder jene Woche abfaellt, alles saisonal soweit
+// moeglich"). Markiert NUR Wochen, die deutlich (>=20%) unter ihrem gleitenden
+// 6-Wochen-Schnitt liegen UND bei denen die naechstgelegene Woche im Vorjahr
+// (max. 10 Tage Abstand) selbst ebenfalls deutlich (>=15%) unter IHREM eigenen
+// 6-Wochen-Schnitt lag - also ein echtes wiederkehrendes Muster, keine Vermutung.
+function computeSeasonalDips(series) {
+  const hints = {};
+  const trailingMean = (idx) => {
+    const window = series.slice(Math.max(0, idx - 6), idx);
+    if (!window.length) return null;
+    return window.reduce((a, w) => a + w.eur, 0) / window.length;
+  };
+  for (let i = 6; i < series.length; i++) {
+    const mean = trailingMean(i);
+    if (!mean) continue;
+    const dev = ((series[i].eur - mean) / mean) * 100;
+    if (dev > -20) continue;
+
+    const thisMs = new Date(series[i].weekStart).getTime();
+    const targetMs = thisMs - 364 * 24 * 60 * 60 * 1000;
+    let closestIdx = -1, closestDiff = Infinity;
+    for (let j = 0; j < i; j++) {
+      const diff = Math.abs(new Date(series[j].weekStart).getTime() - targetMs);
+      if (diff < closestDiff) { closestDiff = diff; closestIdx = j; }
+    }
+    if (closestIdx < 0 || closestDiff > 10 * 24 * 60 * 60 * 1000) continue;
+    const closestMean = trailingMean(closestIdx);
+    if (!closestMean) continue;
+    const closestDev = ((series[closestIdx].eur - closestMean) / closestMean) * 100;
+    if (closestDev > -15) continue;
+
+    const d = new Date(series[closestIdx].weekStart);
+    const dateLabel = `${String(d.getUTCDate()).padStart(2, "0")}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.`;
+    hints[i] = `📉 Saisonal: ähnlicher Rückgang wie im Vorjahr um diese Zeit (${fmtEur(series[closestIdx].eur)} am ${dateLabel})`;
+  }
+  return hints;
 }
 
 // Vergleich des aktuellen 24h-Fensters ("Seit gestern") mit dem Tagesumsatz vom
@@ -894,11 +939,15 @@ function updateChart(range) {
       const iso = p.weekStart || "";
       return iso ? `${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "";
     });
+    currentSeasonalHints = computeSeasonalDips(series);
     datasets = [
       {
         data: series.map((p) => p.eur ?? 0),
         borderColor: "#FF8A1F",
-        backgroundColor: "#FF8A1F",
+        backgroundColor: series.map((_, i) => (currentSeasonalHints[i] ? "#3355FF" : "#FF8A1F")),
+        pointRadius: series.map((_, i) => (currentSeasonalHints[i] ? 5 : 2)),
+        pointBorderColor: series.map((_, i) => (currentSeasonalHints[i] ? "#ffffff" : "#FF8A1F")),
+        pointBorderWidth: series.map((_, i) => (currentSeasonalHints[i] ? 2 : 0)),
         borderWidth: 2,
         tension: 0.3,
         fill: false,
@@ -906,6 +955,7 @@ function updateChart(range) {
     ];
     chartType = "line";
   } else {
+    currentSeasonalHints = {};
     const cmp =
       range === "daily"
         ? buildDayCompare(latestData.history?.intraday ?? [], latestData.readoutTimeWeekly, latestData.history?.daily ?? [])
@@ -1010,7 +1060,16 @@ function updateChart(range) {
     type: chartType,
     data: { labels, datasets },
     options: {
-      plugins: { legend: { display: datasets.length > 1 } },
+      plugins: {
+        legend: { display: datasets.length > 1 },
+        // Saisonale Hinweise als Tooltip-Zusatzzeile bei markierten Punkten in der
+        // "Gesamt"-Ansicht (Nutzer-Feedback 19.08.2026).
+        tooltip: {
+          callbacks: {
+            afterLabel: (context) => currentSeasonalHints[context.dataIndex] || undefined,
+          },
+        },
+      },
       // Gitternetzlinien waren auf dem dunklen Hintergrund kaum sichtbar
       // (Nutzer-Feedback 18.08.2026) - deutlich sichtbareres Grau/Blau statt der
       // Chart.js-Standardfarbe.
@@ -1031,6 +1090,16 @@ function updateChart(range) {
 document.querySelectorAll(".range-btn").forEach((b) =>
   b.addEventListener("click", () => updateChart(b.dataset.range))
 );
+
+// Ausklappbarer Bereich "Alle Auszahlungen" - standardmaessig eingeklappt, damit
+// die lange Liste nicht den Fokus von Tages-/Wochenwerten nimmt (Nutzer-Feedback
+// 19.08.2026).
+document.getElementById("payoutToggle").addEventListener("click", () => {
+  const content = document.getElementById("payoutContent");
+  const label = document.getElementById("payoutToggleLabel");
+  const nowHidden = content.classList.toggle("hidden");
+  label.textContent = nowHidden ? "▸ anzeigen" : "▾ verbergen";
+});
 
 async function tick() {
   try {

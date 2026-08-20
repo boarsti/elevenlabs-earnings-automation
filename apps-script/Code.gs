@@ -7,7 +7,7 @@
  * Web App ("Wer hat Zugriff": Jeder). Siehe README.md in diesem Ordner.
  */
 const ACCESS_TOKEN = "1088d19ba9d9fb5910f0e9b2ee07fea7"; // rotiert am 19.08.2026 (Security-Audit)
-const STALE_AFTER_MINUTES = 90;
+const STALE_AFTER_MINUTES = 90; // an die ~stuendliche GitHub-Actions-Taktung angepasst (Nutzer-Feedback 19.08.2026)
 function doGet(e) {
   if (e?.parameter?.token !== ACCESS_TOKEN) {
     return jsonResponse({ error: "unauthorized" }, 401);
@@ -100,6 +100,9 @@ function doGet(e) {
     thisMonthEur: round2(thisMonthEur),
     lastMonthEur: lastMonthEur === null ? null : round2(lastMonthEur),
     currentPeriodUsd: Number(status.currentPeriodUsd || 0),
+    // Zaehlerstand GENAU beim woechentlichen Rollover - Basis fuer die "ab 0"-Skalierung
+    // der Tagesansicht, wenn fuer den exakten Fensterbeginn keine Intraday-Daten
+    // existieren (Kaltstart-Luecke, siehe Nutzer-Feedback 19.08.2026).
     weekStartBalanceUsd: weekStartBalanceUsd,
     currentPeriodCurrency: status.currentPeriodCurrency || "USD",
     lastUpdated: status.lastUpdated || "",
@@ -226,6 +229,14 @@ function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
+// Rekonstruiert TagesumsatzUSD rueckwirkend aus den GesamtwertUSD-Differenzen
+// aufeinanderfolgender Tage, wenn kein echter (vom Collector direkt geschriebener)
+// Wert vorliegt (Nutzer-Feedback 19.08.2026: "TagesumsatzUSD rueckwirkend
+// auffuellen"). Nur uebernommen, wenn der Zaehler zwischen den beiden Tagen NICHT
+// gesunken ist - ein Ruecksetzer bedeutet woechentlichen Rollover, und der echte
+// Tageswert direkt nach einem Rollover laesst sich aus diesen zwei Werten allein
+// nicht rekonstruieren (das Anfangsguthaben der neuen Woche fehlt hier). Solche
+// Tage bleiben bewusst null statt eines falschen Werts.
 function buildDailyHistoryWithBackfill(daily) {
   const sorted = daily.filter((r) => r.Datum).map((r) => ({ date: r.Datum, usd: Number(r.GesamtwertUSD || 0), rawTagesumsatzUsd: r.TagesumsatzUSD === "" || r.TagesumsatzUSD === undefined ? null : Number(r.TagesumsatzUSD) })).sort((a, b) => (a.date < b.date ? -1 : 1));
   return sorted.map((d, i) => {
