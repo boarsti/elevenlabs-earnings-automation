@@ -9,6 +9,10 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
+- **Balkendiagramme neu sortiert**: Tagesumsatz-Balken (7 Tage, Ablesezeit-Grenze)
+  zog von "Woche" nach "Tag" um. Neu: "Woche" zeigt Wochenerlöse der letzten 12
+  Wochen, "Jahr" zeigt einen Jahresvergleich (1/4 Breite) mit Vorjahr-bis-heute/
+  Vorjahr-gesamt/Prognose als Referenzlinien. ([2a28ab8](../../commit/2a28ab8))
 - **Monatsübersicht + CSV-Export**: neue Monatstabelle (Summe, Ø/Woche, Δ Vormonat)
   in "Alle Auszahlungen", plus ⬇ CSV-Button für eine unabhängig archivierbare
   Momentaufnahme aller Auszahlungen (Steuernachweis/Backup, unabhängig von
