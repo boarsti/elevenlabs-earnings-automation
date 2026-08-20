@@ -9,6 +9,11 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
+- **Kompaktes Desktop-Layout**: Kopfzeile von gestapelt auf eine Zeile umgebaut
+  (Kurve/Trend links, Logo/Titel mittig, Ablesezeit/Letzter Datenpunkt rechts),
+  Karten und Verlauf-Sektion enger gepolstert - passt jetzt bei 1920x1080
+  komplett auf eine Ansicht ohne Scrollen. "(Höhepunkt)" aus den Ferien-Labels
+  entfernt. ([17a09c1](../../commit/17a09c1))
 - **Ferienzeiten-Info-Punkte im "Gesamt"-Chart**: Ostern, Sommer, Herbst und
   Weihnachten jeweils als grüner Punkt markiert - am kalendarisch typischen
   Überschneidungspunkt, an dem die meisten Bundesländer gleichzeitig Ferien haben
