@@ -1121,12 +1121,89 @@ function buildMonthlyBars(data) {
     title: "Monatsumsätze (letzte 12 Monate)",
     labels,
     values,
+    unit: "$",
     readoutDayIndex: null,
     readoutLabel: "",
-    avgDailyUsd: null,
-    lastWeekAvg: null,
-    lastYearWeekAvg: null,
     projectedIndex: projectedIndex >= 0 ? projectedIndex : null,
+    referenceLines: [],
+  };
+}
+
+// Balkendiagramm "Wochenerlöse" fuer die "Woche"-Ansicht (Nutzer-Feedback
+// 20.08.2026: das bisherige Tagesumsatz-Balkendiagramm zieht in die "Tag"-Ansicht
+// um, hier stattdessen echte Wochensummen). Letzte 12 Kalenderwochen (Montag-
+// verankert wie isoWeekKey), Summe der echten Tagesumsaetze je Woche - analog zu
+// buildMonthlyBars, nur auf Wochenebene statt Monatsebene.
+function buildWeeklyBars(data) {
+  const daily = data.history?.daily ?? [];
+  if (!daily.length) return null;
+  const byWeekTotal = {};
+  daily.forEach((d) => {
+    if (d.tagesumsatzUsd === null || d.tagesumsatzUsd === undefined) return;
+    const wk = isoWeekKey(d.date);
+    byWeekTotal[wk] = (byWeekTotal[wk] || 0) + d.tagesumsatzUsd;
+  });
+  const weekKeys = Object.keys(byWeekTotal).sort().slice(-12);
+  if (!weekKeys.length) return null;
+  const labels = weekKeys.map((wk) => `KW${isoWeekNumber(new Date(wk + "T00:00:00Z"))}`);
+  const values = weekKeys.map((wk) => byWeekTotal[wk]);
+  return {
+    title: "Wochenerlöse (letzte 12 Wochen)",
+    labels,
+    values,
+    unit: "$",
+    readoutDayIndex: null,
+    readoutLabel: "",
+    projectedIndex: null,
+    referenceLines: [],
+  };
+}
+
+// Balkendiagramm "Jahresvergleich" fuer die "Jahr"-Ansicht (Nutzer-Feedback
+// 20.08.2026: 1/4 Breite statt 1/3 wie bei Woche/Monat) - alle Jahre als Balken
+// (EUR, aus data.history.yearly, bereits vom Backend aggregiert). Der Balken des
+// laufenden Jahres zeigt den echten Stand bis heute (data.thisYearEur); drei
+// Referenzlinien zeigen zusaetzlich "Vorjahr bis heute" (data.lastYearEurSamePeriod,
+// identisch zur Karte "Dieses Jahr"), "Vorjahr gesamt" (voller Vorjahreswert) und
+// eine Hochrechnung fuer dieses Jahr.
+function buildYearlyBars(data) {
+  const yearly = data.history?.yearly ?? [];
+  if (!yearly.length) return null;
+  const currentYear = String(new Date().getFullYear());
+  const labels = yearly.map((y) => y.year);
+  const values = yearly.map((y) => (y.year === currentYear ? data.thisYearEur : y.eur));
+
+  const lastYearRow = yearly.find((y) => y.year === String(Number(currentYear) - 1));
+  const now = new Date();
+  const startOfYear = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
+  const daysElapsed = Math.max(1, Math.floor((now - startOfYear) / (24 * 60 * 60 * 1000)) + 1);
+  const y = now.getUTCFullYear();
+  const isLeap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const daysInYear = isLeap ? 366 : 365;
+  // Einfache proportionale Hochrechnung ("am bisherigen Tempo gemessen") statt der
+  // wochentag-bewussten Tagesbasis-Methode aus computeWeekProjection/
+  // computeMonthProjection - hier geht es direkt um den offiziellen EUR-Jahreswert,
+  // ohne 300+ Tage einzeln mit dem aktuellen FX-Kurs hochzurechnen.
+  const yearProjection = data.thisYearEur * (daysInYear / daysElapsed);
+
+  const referenceLines = [];
+  if (data.lastYearEurSamePeriod !== null && data.lastYearEurSamePeriod !== undefined) {
+    referenceLines.push({ value: data.lastYearEurSamePeriod, color: "#9aa0c7", dash: [2, 3], label: "Vorjahr bis heute", unit: "€" });
+  }
+  if (lastYearRow) {
+    referenceLines.push({ value: lastYearRow.eur, color: "#3355FF", dash: [2, 3], label: "Vorjahr gesamt", unit: "€" });
+  }
+  referenceLines.push({ value: yearProjection, color: "#e7e9f7", dash: [2, 3], label: "~Prognose", unit: "€" });
+
+  return {
+    title: "Jahresvergleich",
+    labels,
+    values,
+    unit: "€",
+    readoutDayIndex: null,
+    readoutLabel: "",
+    projectedIndex: null,
+    referenceLines,
   };
 }
 
@@ -1208,7 +1285,7 @@ const avgLinePlugin = {
       ctx.fillStyle = color;
       ctx.font = "8px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText(`${line.label} ${Math.round(line.value)} $`, chartArea.right, y - 3);
+      ctx.fillText(`${line.label} ${Math.round(line.value)} ${line.unit || "$"}`, chartArea.right, y - 3);
       ctx.restore();
     });
   },
@@ -1227,6 +1304,7 @@ const barValueLabelsPlugin = {
     ctx.fillStyle = "#e7e9f7";
     ctx.font = "9px sans-serif";
     ctx.textAlign = "center";
+    const unit = opts?.unit || "$";
     meta.data.forEach((bar, i) => {
       const v = values[i];
       if (v === null || v === undefined) return;
@@ -1234,7 +1312,7 @@ const barValueLabelsPlugin = {
       // nicht abgeschlossen) - dieselbe Konvention wie "Prognose bis Wochenende: ~X"
       // in Feld2 (Nutzer-Feedback 20.08.2026).
       const prefix = i === opts?.projectedIndex ? "~" : "";
-      ctx.fillText(`${prefix}${Math.round(v)} $`, bar.x, bar.y - 4);
+      ctx.fillText(`${prefix}${Math.round(v)} ${unit}`, bar.x, bar.y - 4);
     });
     ctx.restore();
   },
@@ -1295,48 +1373,67 @@ function updateChart(range) {
         ? buildMonthCompare(latestData.history?.daily ?? [])
         : buildYearCompare(latestData.history?.monthly ?? []);
 
-    if (range === "weekly" && cmp) {
-      // Die Balken sind Montag-verankert (Kalenderwoche), die tatsaechliche
-      // Abrechnungsperiode beginnt aber erst mit der Ablesezeit - Tage davor gehoeren
-      // noch zur Vorwoche (Nutzer-Feedback 20.08.2026: "optisch kenntlich machen, ab
-      // welchem Tag die neue Zeitrechnung laeuft").
-      let readoutDayIndex = null;
-      if (latestData.readoutTimeWeekly && cmp.thisWeekMondayIso) {
-        const mondayMs = new Date(cmp.thisWeekMondayIso + "T00:00:00Z").getTime();
-        const readoutMs = new Date(latestData.readoutTimeWeekly).getTime();
-        const idx = Math.round((readoutMs - mondayMs) / (24 * 60 * 60 * 1000));
-        if (idx >= 0 && idx <= 6) readoutDayIndex = idx;
+    // Balkendiagramm neben der Linie - Inhalt je nach Ansicht (Nutzer-Feedback
+    // 20.08.2026): in "Tag" das Tagesumsatz-Balkendiagramm der aktuellen Woche (mit
+    // Ablesezeit-Grenze + Referenzlinien, urspruenglich in "Woche" gebaut - zog
+    // hierher um), in "Woche" die letzten 12 Wochenerloese, in "Monat" die letzten
+    // 12 Monatsumsaetze (siehe buildMonthlyBars), in "Jahr" der Jahresvergleich
+    // (siehe buildYearlyBars, dort auch 1/4 statt 1/3 Breite).
+    if (range === "daily") {
+      const weekCmp = buildWeekCompare(latestData.history?.daily ?? []);
+      if (weekCmp) {
+        // Die Balken sind Montag-verankert (Kalenderwoche), die tatsaechliche
+        // Abrechnungsperiode beginnt aber erst mit der Ablesezeit - Tage davor
+        // gehoeren noch zur Vorwoche (Nutzer-Feedback 20.08.2026: "optisch kenntlich
+        // machen, ab welchem Tag die neue Zeitrechnung laeuft").
+        let readoutDayIndex = null;
+        if (latestData.readoutTimeWeekly && weekCmp.thisWeekMondayIso) {
+          const mondayMs = new Date(weekCmp.thisWeekMondayIso + "T00:00:00Z").getTime();
+          const readoutMs = new Date(latestData.readoutTimeWeekly).getTime();
+          const idx = Math.round((readoutMs - mondayMs) / (24 * 60 * 60 * 1000));
+          if (idx >= 0 && idx <= 6) readoutDayIndex = idx;
+        }
+        // Praeziser Grenzlinien-Text mit Wochentag + Uhrzeit statt "heute" - "heute"
+        // waere an anderen Wochentagen als dem Ablesetag irrefuehrend (Nutzer-
+        // Feedback 20.08.2026).
+        const readoutTimeLabel = latestData.readoutTimeWeekly
+          ? new Date(latestData.readoutTimeWeekly).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+          : "";
+        const readoutDayName = readoutDayIndex !== null ? weekCmp.dayLabels[readoutDayIndex] : "";
+        // Durchschnitt Vorwoche + Durchschnitt derselben KW im Vorjahr als
+        // zusaetzliche Referenzlinien im Balkendiagramm (Nutzer-Feedback 20.08.2026).
+        const avgOf = (arr) => {
+          const vals = (arr || []).filter((v) => v !== null && v !== undefined);
+          return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+        };
+        const referenceLines = [
+          { value: latestData.avgDailyUsd, color: "#e7e9f7", dash: [2, 3], label: "Ø" },
+          { value: avgOf(weekCmp.lastYearWeekDailyUsd), color: "#9aa0c7", dash: [2, 3], label: "Ø Vorjahr" },
+          { value: avgOf(weekCmp.lastWeekDailyUsd), color: "#3355FF", dash: [2, 3], label: "Ø Vorwoche" },
+        ].filter((l) => l.value !== null && l.value !== undefined);
+        sideBarChart = {
+          title: "Tagesumsatz (diese Woche)",
+          labels: weekCmp.dayLabels,
+          values: weekCmp.thisWeekDailyUsd,
+          unit: "$",
+          readoutDayIndex,
+          readoutLabel: readoutDayIndex !== null ? `neue Woche ab ${readoutDayName}, ${readoutTimeLabel}` : "neue Woche",
+          projectedIndex: null,
+          referenceLines,
+        };
       }
-      // Praeziser Grenzlinien-Text mit Wochentag + Uhrzeit statt "heute" - "heute" waere
-      // an anderen Wochentagen als dem Ablesetag irrefuehrend (Nutzer-Feedback 20.08.2026).
-      const readoutTimeLabel = latestData.readoutTimeWeekly
-        ? new Date(latestData.readoutTimeWeekly).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
-        : "";
-      const readoutDayName = readoutDayIndex !== null ? cmp.dayLabels[readoutDayIndex] : "";
-      // Durchschnitt Vorwoche + Durchschnitt derselben KW im Vorjahr als zusaetzliche
-      // Referenzlinien im Balkendiagramm (Nutzer-Feedback 20.08.2026).
-      const avgOf = (arr) => {
-        const vals = (arr || []).filter((v) => v !== null && v !== undefined);
-        return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-      };
-      sideBarChart = {
-        title: "Tagesumsatz (diese Woche)",
-        labels: cmp.dayLabels,
-        values: cmp.thisWeekDailyUsd,
-        readoutDayIndex,
-        readoutLabel: readoutDayIndex !== null ? `neue Woche ab ${readoutDayName}, ${readoutTimeLabel}` : "neue Woche",
-        avgDailyUsd: latestData.avgDailyUsd,
-        lastWeekAvg: avgOf(cmp.lastWeekDailyUsd),
-        lastYearWeekAvg: avgOf(cmp.lastYearWeekDailyUsd),
-        projectedIndex: null,
-      };
     }
 
-    // Balkendiagramm "Monatsumsätze" (Nutzer-Feedback 20.08.2026) - analog zur
-    // Wochenansicht, aber ohne Ablesezeit-Grenze/Referenzlinien (die gibt es hier
-    // nicht), dafuer mit hochgerechnetem laufendem Monat (projectedIndex).
+    if (range === "weekly") {
+      sideBarChart = buildWeeklyBars(latestData);
+    }
+
     if (range === "monthly") {
       sideBarChart = buildMonthlyBars(latestData);
+    }
+
+    if (range === "yearly") {
+      sideBarChart = buildYearlyBars(latestData);
     }
 
     if (cmp) {
@@ -1465,15 +1562,16 @@ function updateChart(range) {
     },
   });
 
-  // Balkendiagramm neben der Linie - in der Wochenansicht "Tagesumsatz (diese
-  // Woche)" (Nutzer-Feedback 20.08.2026: "auf einen Blick sehen, welcher Tag wie
-  // abgeschnitten hat"), in der Monatsansicht "Monatsumsätze (letzte 12 Monate)"
-  // (Nutzer-Feedback 20.08.2026: dieselbe 2/3+1/3-Aufteilung fuer "August").
+  // Balkendiagramm neben der Linie - Inhalt je nach Ansicht, siehe die build*Bars()-
+  // Funktionen oben (Nutzer-Feedback 20.08.2026). In der Jahresansicht 1/4 statt
+  // 1/3 Breite (weniger Balken - aktuell nur 2025+2026).
   const dailyBarWrap = document.getElementById("dailyBarWrap");
   if (sideBarChart) {
     dailyBarWrap.classList.remove("hidden");
+    dailyBarWrap.style.width = range === "yearly" ? "25%" : "33%";
     document.getElementById("dailyBarTitle").textContent = sideBarChart.title || "";
     if (dailyBarChart) dailyBarChart.destroy();
+    const unit = sideBarChart.unit || "$";
     // Balken vor der Ablesezeit (noch Vorwoche) in Blau, ab der Ablesezeit in Amber -
     // dieselbe Farbsprache wie ueberall sonst im Dashboard (Amber = aktuelle Periode,
     // Blau = Vorperiode). Ein hochgerechneter Balken (laufender Monat, noch nicht
@@ -1484,20 +1582,13 @@ function updateChart(range) {
       if (i === sideBarChart.projectedIndex) return "rgba(255, 138, 31, 0.45)";
       return sideBarChart.readoutDayIndex !== null && i < sideBarChart.readoutDayIndex ? "#3355FF" : "#FF8A1F";
     });
-    // Etwas Kopffreiraum ueber dem hoechsten Balken, damit die $-Beschriftung
+    // Referenzlinien kommen direkt vom jeweiligen build*Bars() (leeres Array, wenn
+    // fuer diese Ansicht keine vorgesehen sind, z.B. Wochenerloese).
+    const refLines = (sideBarChart.referenceLines || []).filter((l) => l.value !== null && l.value !== undefined);
+    // Etwas Kopffreiraum ueber dem hoechsten Balken, damit die Wert-Beschriftung
     // (barValueLabelsPlugin) nicht mit dem Kartenrand kollidiert.
-    // Referenzlinien: Gesamt-Tagesdurchschnitt (Feld3), Durchschnitt Vorjahres-KW
-    // (grau, wie die Vorjahres-Linie im Liniendiagramm) und Durchschnitt Vorwoche
-    // (blau, wie die Vorwoche-Linie im Liniendiagramm) - Nutzer-Feedback 20.08.2026.
-    // Nur in der Wochenansicht befuellt (sideBarChart.avgDailyUsd etc. sind in der
-    // Monatsansicht null, siehe buildMonthlyBars).
-    const avgLines = [
-      { value: sideBarChart.avgDailyUsd, color: "#e7e9f7", dash: [2, 3], label: "Ø" },
-      { value: sideBarChart.lastYearWeekAvg, color: "#9aa0c7", dash: [2, 3], label: "Ø Vorjahr" },
-      { value: sideBarChart.lastWeekAvg, color: "#3355FF", dash: [2, 3], label: "Ø Vorwoche" },
-    ].filter((l) => l.value !== null && l.value !== undefined);
     const validBarValues = sideBarChart.values.filter((v) => v !== null && v !== undefined);
-    const barMaxCandidates = [...validBarValues, ...avgLines.map((l) => l.value)];
+    const barMaxCandidates = [...validBarValues, ...refLines.map((l) => l.value)];
     const barYMax = barMaxCandidates.length ? Math.max(...barMaxCandidates) * 1.25 : undefined;
     dailyBarChart = new Chart(document.getElementById("dailyBarChart"), {
       type: "bar",
@@ -1512,8 +1603,8 @@ function updateChart(range) {
         plugins: {
           legend: { display: false },
           readoutLine: { dayIndex: sideBarChart.readoutDayIndex, label: sideBarChart.readoutLabel },
-          avgLine: { lines: avgLines },
-          barValueLabels: { projectedIndex: sideBarChart.projectedIndex },
+          avgLine: { lines: refLines },
+          barValueLabels: { projectedIndex: sideBarChart.projectedIndex, unit },
         },
         scales: {
           x: { ticks: { color: "#9aa0c7", font: { size: 10 } }, grid: { display: false } },
