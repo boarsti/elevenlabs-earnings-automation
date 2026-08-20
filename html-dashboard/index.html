@@ -145,9 +145,12 @@
       <div class="card p-3 text-center">
         <p class="text-xs muted mb-0.5 font-medium">Ø pro Tag (diese Woche)</p>
         <p id="avgDaily" class="text-3xl font-display font-black font-num">0,00 $</p>
-        <p id="avgDailyProjection" class="text-xs font-num mt-0.5">&nbsp;</p>
         <p id="avgDailyPrev" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="avgDailyBasis" class="text-xs muted font-num mt-0.5">&nbsp;</p>
+        <!-- Ganz unten, analog zu Feld2 "Diese Woche" (dort steht die Prognose auch
+             als letzte Zeile) - Nutzer-Feedback 20.08.2026: "muss ganz runter ...
+             so dass es optisch wie Feld2 aufgeteilt ist". -->
+        <p id="avgDailyProjection" class="text-xs font-num mt-0.5">&nbsp;</p>
       </div>
     </section>
 
@@ -189,9 +192,9 @@
         </div>
         <div id="dailyBarWrap" class="hidden flex flex-col" style="width:33%; min-width:0;">
           <div class="flex items-center justify-between mb-1">
-            <button id="barChartPrevBtn" class="muted" style="line-height:1; font-size:14px;" title="Frühere Werte anzeigen">◂</button>
+            <button id="barChartPrevBtn" class="muted hover:text-white" style="line-height:1; font-size:22px; padding:0 4px;" title="Frühere Werte anzeigen">◂</button>
             <p id="dailyBarTitle" class="text-xs muted" style="text-align:center; flex:1;">Tagesumsatz (diese Woche)</p>
-            <button id="barChartNextBtn" class="muted" style="line-height:1; font-size:14px;" title="Zurück zu aktuellen Werten">▸</button>
+            <button id="barChartNextBtn" class="muted hover:text-white" style="line-height:1; font-size:22px; padding:0 4px;" title="Zurück zu aktuellen Werten">▸</button>
           </div>
           <div style="position:relative; flex:1; min-height:0;">
             <canvas id="dailyBarChart"></canvas>
@@ -1888,6 +1891,23 @@ function updateChart(range) {
           readoutLine: { dayIndex: sideBarChart.readoutDayIndex, label: sideBarChart.readoutLabel },
           avgLine: { lines: refLines, fontSize: sideBarChart.lineFontSize || sideBarChart.fontSize },
           barValueLabels: { projectedIndex: sideBarChart.projectedIndex, unit, fontSize: sideBarChart.fontSize },
+          // Ohne Override zeigt Chart.js beim gestapelten Prognose-Aufsatz (2. Dataset)
+          // nur dessen eigenen Wert (den Restbetrag, z.B. "152,24") - das wirkte wie
+          // eine falsche/verwirrende Zahl (Nutzer-Feedback 20.08.2026: "was ist mit
+          // 152,236 gemeint?"). Beim Hover auf den Aufsatz jetzt stattdessen die
+          // hochgerechnete GESAMTsumme (Ist + Restbetrag) zeigen.
+          tooltip: {
+            callbacks: {
+              label(ctx) {
+                if (ctx.datasetIndex === 1) {
+                  const real = ctx.chart.data.datasets[0].data[ctx.dataIndex] || 0;
+                  const total = real + (ctx.parsed.y || 0);
+                  return `Prognose gesamt: ~${fmtThousands(total)} ${unit}`;
+                }
+                return `${fmtThousands(ctx.parsed.y)} ${unit}`;
+              },
+            },
+          },
         },
         scales: {
           // Horizontal statt schraeg (Nutzer-Feedback 20.08.2026: "Monatsbeschriftung
