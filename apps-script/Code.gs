@@ -25,6 +25,14 @@ function doGet(e) {
   if (e?.parameter?.action === "triggerCollector") {
     return triggerCollectorWorkflow();
   }
+  return jsonResponse(computeSummary(), 200);
+}
+
+// Kernberechnung, aus doGet() herausgezogen (Nutzer-Anforderung 20.08.2026: woechentlicher
+// Email-Report) - damit sendWeeklyReportEmail() dieselben Zahlen liefert wie die
+// Datenbruecke, statt einer zweiten, eigenstaendigen Berechnung, die mit der Zeit
+// auseinanderlaufen koennte.
+function computeSummary() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const status = readStatus(ss);
   const daily = readDailyRows(ss);
@@ -128,7 +136,7 @@ function doGet(e) {
       intraday: intraday.filter((r) => r.Timestamp).map((r) => ({ ts: r.Timestamp, usd: parseFlexibleNumber(r.GesamtwertUSD) })).sort((a, b) => (a.ts < b.ts ? -1 : 1)),
     },
   };
-  return jsonResponse(payload, 200);
+  return payload;
 }
 
 // Loest ".github/workflows/collect.yml" ueber die GitHub REST API aus
@@ -314,4 +322,151 @@ function valueAtOrBefore(intradaySorted, targetMs) {
     }
   }
   return result;
+}
+
+// ============================================================================
+// Woechentlicher Email-Report (Nutzer-Anforderung 20.08.2026: "montags um Punkt 8
+// Uhr ein Wochen-Reporting als Email, schoen aufbereitet"). Nutzt MailApp (Googles
+// eingebauter Mailversand unter dem eigenen Konto) statt einer externen Mail-API -
+// braucht dadurch KEIN neues Secret/SMTP-Passwort, nur eine einmalige Google-
+// Berechtigung ("E-Mails senden"), die nur der Kontoinhaber selbst bestaetigen kann
+// (siehe setupWeeklyReportTrigger unten). Einrichtung: siehe apps-script/README.md.
+// ============================================================================
+
+// Identischer ISO-Wochennummer-Algorithmus wie im HTML-Dashboard (isoWeekNumber in
+// index.html) - garantiert, dass "KW34" im Report exakt zur Dashboard-Anzeige passt.
+function isoWeekNumber(date) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - dayNum + 3);
+  const firstThursday = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  return 1 + Math.round(((d - firstThursday) / 86400000 - 3 + ((firstThursday.getUTCDay() + 6) % 7)) / 7);
+}
+
+function sendWeeklyReportEmail() {
+  const data = computeSummary();
+  const recipient = PropertiesService.getScriptProperties().getProperty("REPORT_RECIPIENT_EMAIL") || Session.getEffectiveUser().getEmail();
+  const weekly = data.history.weekly || [];
+  const latest = weekly.length ? weekly[weekly.length - 1] : null;
+
+  const fmtEurGs = (n) => (n === null || n === undefined ? "—" : `${Number(n).toFixed(2).replace(".", ",")} €`);
+  const fmtUsdGs = (n) => (n === null || n === undefined ? "—" : `${Number(n).toFixed(2).replace(".", ",")} $`);
+  const fmtPctGs = (n) => (n === null || n === undefined ? "—" : `${n >= 0 ? "▲" : "▼"} ${Math.abs(n).toFixed(1)}%`);
+  const pctColor = (n) => (n === null || n === undefined ? "#5b6178" : n >= 0 ? "#B35A0A" : "#1F3ACC");
+
+  const latestDateLabel = latest ? Utilities.formatDate(new Date(latest.weekStart), "Europe/Berlin", "dd.MM.yyyy") : "—";
+  const kwLabel = latest ? `KW${isoWeekNumber(new Date(latest.weekStart))}` : "";
+
+  const recentRowsHtml = [...weekly].slice(-5).reverse().map((w) => {
+    const paid = w.status === "Paid";
+    const statusLabel = paid ? "Ausgezahlt" : w.status === "Pending" ? "Ausstehend" : (w.status || "—");
+    const statusColor = paid ? "#3FBF6F" : "#B35A0A";
+    return `<tr>
+      <td style="padding:6px 10px;border-bottom:1px solid #e7e9f4;">${Utilities.formatDate(new Date(w.weekStart), "Europe/Berlin", "dd.MM.yyyy")}</td>
+      <td style="padding:6px 10px;border-bottom:1px solid #e7e9f4;text-align:right;">${fmtEurGs(w.eur)}</td>
+      <td style="padding:6px 10px;border-bottom:1px solid #e7e9f4;color:${statusColor};">${statusLabel}</td>
+    </tr>`;
+  }).join("");
+
+  const html = `
+  <div style="font-family:-apple-system,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;color:#10173A;">
+    <div style="background:#10173A;padding:20px 24px;border-radius:10px 10px 0 0;">
+      <p style="margin:0;color:#ffffff;font-size:18px;font-weight:800;">ElevenLabs Wochenreport</p>
+      <p style="margin:4px 0 0;color:#9aa0c7;font-size:13px;">${kwLabel} · Stand ${latestDateLabel}</p>
+    </div>
+    <div style="background:#ffffff;border:1px solid #e7e9f4;border-top:none;border-radius:0 0 10px 10px;padding:20px 24px;">
+
+      <p style="font-size:13px;color:#5b6178;margin:0 0 4px;">Letzte Abrechnung (EUR)</p>
+      <p style="font-size:28px;font-weight:800;margin:0 0 4px;">${fmtEurGs(latest ? latest.eur : null)}</p>
+      <p style="font-size:13px;margin:0 0 20px;color:${pctColor(data.thisWeekVsLastWeekPct)};">${fmtPctGs(data.thisWeekVsLastWeekPct)} ggü. Vorwoche</p>
+
+      <table style="width:100%;border-collapse:collapse;margin-bottom:20px;">
+        <tr>
+          <td style="padding:10px;background:#F5F6FA;border-radius:8px;width:33%;">
+            <p style="font-size:11px;color:#5b6178;margin:0 0 2px;">Diese Woche (USD)</p>
+            <p style="font-size:16px;font-weight:700;margin:0;">${fmtUsdGs(data.thisWeekUsdNet)}</p>
+          </td>
+          <td style="width:8px;"></td>
+          <td style="padding:10px;background:#F5F6FA;border-radius:8px;width:33%;">
+            <p style="font-size:11px;color:#5b6178;margin:0 0 2px;">Ø pro Tag</p>
+            <p style="font-size:16px;font-weight:700;margin:0;">${fmtUsdGs(data.avgDailyUsd)}</p>
+          </td>
+          <td style="width:8px;"></td>
+          <td style="padding:10px;background:#F5F6FA;border-radius:8px;width:33%;">
+            <p style="font-size:11px;color:#5b6178;margin:0 0 2px;">Kurs USD→EUR</p>
+            <p style="font-size:16px;font-weight:700;margin:0;">${data.fxRateUsdEur ? data.fxRateUsdEur.toFixed(4) : "—"}</p>
+          </td>
+        </tr>
+      </table>
+
+      <table style="width:100%;border-collapse:collapse;margin-bottom:20px;">
+        <tr>
+          <td style="padding:10px 0;border-top:1px solid #e7e9f4;">
+            <span style="font-size:13px;color:#5b6178;">Dieser Monat (EUR)</span><br>
+            <span style="font-size:16px;font-weight:700;">${fmtEurGs(data.thisMonthEur)}</span>
+            <span style="font-size:12px;color:#5b6178;"> (Vormonat: ${fmtEurGs(data.lastMonthEur)})</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:10px 0;border-top:1px solid #e7e9f4;">
+            <span style="font-size:13px;color:#5b6178;">Dieses Jahr (EUR)</span><br>
+            <span style="font-size:16px;font-weight:700;">${fmtEurGs(data.thisYearEur)}</span>
+            <span style="font-size:12px;color:#5b6178;"> (Vorjahr bis hierhin: ${fmtEurGs(data.lastYearEurSamePeriod)})</span>
+          </td>
+        </tr>
+      </table>
+
+      <p style="font-size:13px;color:#5b6178;margin:0 0 8px;font-weight:600;">Letzte Auszahlungen</p>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        <thead>
+          <tr style="color:#5b6178;text-align:left;">
+            <th style="padding:6px 10px;font-weight:600;">Woche ab</th>
+            <th style="padding:6px 10px;font-weight:600;text-align:right;">EUR</th>
+            <th style="padding:6px 10px;font-weight:600;">Status</th>
+          </tr>
+        </thead>
+        <tbody>${recentRowsHtml}</tbody>
+      </table>
+
+      <p style="font-size:11px;color:#9aa0c7;margin:20px 0 0;">Automatischer Wochenreport · Letzter Datenpunkt: ${data.lastUpdated ? Utilities.formatDate(new Date(data.lastUpdated), "Europe/Berlin", "dd.MM.yyyy, HH:mm") : "—"}</p>
+    </div>
+  </div>`;
+
+  MailApp.sendEmail({
+    to: recipient,
+    subject: `ElevenLabs Wochenreport – ${kwLabel || Utilities.formatDate(new Date(), "Europe/Berlin", "dd.MM.yyyy")}`,
+    htmlBody: html,
+  });
+}
+
+// EINMALIG von Hand ausfuehren (Apps-Script-Editor: Funktion "setupWeeklyReportTrigger"
+// im Dropdown auswaehlen, "Ausfuehren" klicken - siehe apps-script/README.md fuer die
+// genaue Klickfolge). Richtet den woechentlichen Montag-Trigger ein. Entfernt zuvor
+// einen evtl. schon bestehenden Trigger fuer sendWeeklyReportEmail (Idempotenz - kein
+// doppelter Versand, falls die Funktion mehrfach ausgefuehrt wird).
+//
+// WICHTIG: Apps-Script-Zeit-Trigger sind NICHT sekundengenau - "atHour(8)" feuert
+// irgendwann im Fenster 8:00-9:00 Uhr (laut Google-Dokumentation), typischerweise
+// naeher an 8:00 als an 9:00, aber ohne Garantie auf die Minute. Fuer einen woechentlichen
+// Report ist das in der Praxis unkritisch.
+function setupWeeklyReportTrigger() {
+  ScriptApp.getProjectTriggers().forEach((t) => {
+    if (t.getHandlerFunction() === "sendWeeklyReportEmail") ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger("sendWeeklyReportEmail")
+    .timeBased()
+    .onWeekDay(ScriptApp.WeekDay.MONDAY)
+    .atHour(8)
+    .nearMinute(0)
+    .create();
+  const tz = Session.getScriptTimeZone();
+  if (tz !== "Europe/Berlin") {
+    Logger.log(
+      `Achtung: Projekt-Zeitzone ist "${tz}", nicht "Europe/Berlin" - der Trigger feuert ` +
+      `um 8 Uhr IN DIESER ZEITZONE, nicht zwingend 8 Uhr deutscher Zeit. Falls das nicht ` +
+      `passt: Projekteinstellungen (Zahnrad) > Allgemein > Zeitzone auf "(GMT+01:00) ` +
+      `Mitteleuropäische Zeit - Berlin" stellen und diese Funktion erneut ausfuehren.`
+    );
+  }
+  Logger.log("Woechentlicher Report-Trigger eingerichtet: montags gegen 8 Uhr.");
 }
