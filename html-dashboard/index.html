@@ -1915,7 +1915,7 @@ function updateChart(range) {
                 }
                 const pct = ((ctx.parsed.y - prev) / Math.abs(prev)) * 100;
                 const up = pct >= 0;
-                return `${up ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}% ggü. vorherigem`;
+                return `${up ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}%`;
               },
             },
           },
