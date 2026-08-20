@@ -730,8 +730,11 @@ function render(data) {
     : " ";
   const projection = computeWeekProjection(data);
   const weekProjectionEl = document.getElementById("weekProjection");
-  weekProjectionEl.textContent = projection !== null ? `Prognose bis Wochenende: ~${fmtUsd(projection)}` : " ";
-  weekProjectionEl.style.color = projection !== null ? "#3355FF" : "";
+  // In EUR statt USD zeigen, zum aktuellsten Kurs umgerechnet (Nutzer-Feedback
+  // 20.08.2026) - konsistent mit "bis jetzt ca." direkt darueber.
+  const projectionEur = projection !== null && data.fxRateUsdEur ? projection * data.fxRateUsdEur : null;
+  weekProjectionEl.textContent = projectionEur !== null ? `Prognose bis Wochenende: ~${fmtEur(projectionEur)}` : " ";
+  weekProjectionEl.style.color = projectionEur !== null ? "#3355FF" : "";
 
   // Sparkline + Trend-Pfeil (letzte 8 Wochen) + Muster-/Notiz-Popover
   renderSparkline(weekly);
@@ -911,6 +914,10 @@ function buildWeekCompare(daily) {
     // Echter Tagesumsatz (nicht der kumulierte Wochenzaehler) je Tag dieser Woche - fuer
     // das Balkendiagramm "Tagesumsatz (diese Woche)" (Nutzer-Feedback 20.08.2026).
     thisWeekDailyUsd: dayNames.map((_, i) => thisWeek[i]?.tagesumsatzUsd ?? null),
+    // Dieselben Tagesumsaetze fuer Vorwoche und dieselbe KW im Vorjahr - Basis fuer die
+    // beiden Referenz-Durchschnittslinien im Balkendiagramm (Nutzer-Feedback 20.08.2026).
+    lastWeekDailyUsd: dayNames.map((_, i) => lastWeek[i]?.tagesumsatzUsd ?? null),
+    lastYearWeekDailyUsd: lastYearWeek ? dayNames.map((_, i) => lastYearWeek[i]?.tagesumsatzUsd ?? null) : null,
     dayLabels: dayNames,
     thisWeekMondayIso: thisWeekKey,
     thisLabel: "Diese Woche",
@@ -1005,29 +1012,36 @@ const readoutLinePlugin = {
   },
 };
 
-// Waagerechte gepunktete Linie beim Tagesdurchschnitt (data.avgDailyUsd, identisch
-// zum Wert in Karte "Ø pro Tag") im Tagesumsatz-Balkendiagramm (Nutzer-Feedback
-// 20.08.2026).
+// Waagerechte gepunktete Referenzlinien im Tagesumsatz-Balkendiagramm: Gesamt-
+// Tagesdurchschnitt (data.avgDailyUsd, identisch zur Karte "Ø pro Tag"), plus
+// Durchschnitt Vorwoche und Durchschnitt derselben KW im Vorjahr (Nutzer-Feedback
+// 20.08.2026: "2 Linien einzeichnen"). opts.lines ist ein Array aus
+// {value, color, dash, label}, damit beliebig viele Referenzlinien mit demselben
+// Plugin gezeichnet werden koennen.
 const avgLinePlugin = {
   id: "avgLine",
   afterDatasetsDraw(chartInstance, _args, opts) {
-    const value = opts?.value;
-    if (value === null || value === undefined) return;
+    const lines = opts?.lines;
+    if (!Array.isArray(lines) || !lines.length) return;
     const { ctx, chartArea, scales } = chartInstance;
-    const y = scales.y.getPixelForValue(value);
-    ctx.save();
-    ctx.strokeStyle = "#e7e9f7";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([2, 3]);
-    ctx.beginPath();
-    ctx.moveTo(chartArea.left, y);
-    ctx.lineTo(chartArea.right, y);
-    ctx.stroke();
-    ctx.fillStyle = "#e7e9f7";
-    ctx.font = "8px sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText(`Ø ${Math.round(value)} $`, chartArea.right, y - 3);
-    ctx.restore();
+    lines.forEach((line) => {
+      if (line.value === null || line.value === undefined) return;
+      const y = scales.y.getPixelForValue(line.value);
+      const color = line.color || "#e7e9f7";
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash(line.dash || [2, 3]);
+      ctx.beginPath();
+      ctx.moveTo(chartArea.left, y);
+      ctx.lineTo(chartArea.right, y);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.font = "8px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(`${line.label} ${Math.round(line.value)} $`, chartArea.right, y - 3);
+      ctx.restore();
+    });
   },
 };
 
@@ -1117,12 +1131,20 @@ function updateChart(range) {
         ? new Date(latestData.readoutTimeWeekly).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
         : "";
       const readoutDayName = readoutDayIndex !== null ? cmp.dayLabels[readoutDayIndex] : "";
+      // Durchschnitt Vorwoche + Durchschnitt derselben KW im Vorjahr als zusaetzliche
+      // Referenzlinien im Balkendiagramm (Nutzer-Feedback 20.08.2026).
+      const avgOf = (arr) => {
+        const vals = (arr || []).filter((v) => v !== null && v !== undefined);
+        return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      };
       weekDailyBars = {
         labels: cmp.dayLabels,
         values: cmp.thisWeekDailyUsd,
         readoutDayIndex,
         readoutLabel: readoutDayIndex !== null ? `neue Woche ab ${readoutDayName}, ${readoutTimeLabel}` : "neue Woche",
         avgDailyUsd: latestData.avgDailyUsd,
+        lastWeekAvg: avgOf(cmp.lastWeekDailyUsd),
+        lastYearWeekAvg: avgOf(cmp.lastYearWeekDailyUsd),
       };
     }
 
@@ -1264,8 +1286,17 @@ function updateChart(range) {
     );
     // Etwas Kopffreiraum ueber dem hoechsten Balken, damit die $-Beschriftung
     // (barValueLabelsPlugin) nicht mit dem Kartenrand kollidiert.
+    // Referenzlinien: Gesamt-Tagesdurchschnitt (Feld3), Durchschnitt Vorjahres-KW
+    // (grau, wie die Vorjahres-Linie im Liniendiagramm) und Durchschnitt Vorwoche
+    // (blau, wie die Vorwoche-Linie im Liniendiagramm) - Nutzer-Feedback 20.08.2026.
+    const avgLines = [
+      { value: weekDailyBars.avgDailyUsd, color: "#e7e9f7", dash: [2, 3], label: "Ø" },
+      { value: weekDailyBars.lastYearWeekAvg, color: "#9aa0c7", dash: [2, 3], label: "Ø Vorjahr" },
+      { value: weekDailyBars.lastWeekAvg, color: "#3355FF", dash: [2, 3], label: "Ø Vorwoche" },
+    ].filter((l) => l.value !== null && l.value !== undefined);
     const validBarValues = weekDailyBars.values.filter((v) => v !== null && v !== undefined);
-    const barYMax = validBarValues.length ? Math.max(...validBarValues) * 1.25 : undefined;
+    const barMaxCandidates = [...validBarValues, ...avgLines.map((l) => l.value)];
+    const barYMax = barMaxCandidates.length ? Math.max(...barMaxCandidates) * 1.25 : undefined;
     dailyBarChart = new Chart(document.getElementById("dailyBarChart"), {
       type: "bar",
       data: {
@@ -1279,7 +1310,7 @@ function updateChart(range) {
         plugins: {
           legend: { display: false },
           readoutLine: { dayIndex: weekDailyBars.readoutDayIndex, label: weekDailyBars.readoutLabel },
-          avgLine: { value: weekDailyBars.avgDailyUsd },
+          avgLine: { lines: avgLines },
         },
         scales: {
           x: { ticks: { color: "#9aa0c7", font: { size: 10 } }, grid: { display: false } },
