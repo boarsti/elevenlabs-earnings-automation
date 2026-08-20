@@ -884,6 +884,7 @@ function buildWeekCompare(daily) {
     // das Balkendiagramm "Tagesumsatz (diese Woche)" (Nutzer-Feedback 20.08.2026).
     thisWeekDailyUsd: dayNames.map((_, i) => thisWeek[i]?.tagesumsatzUsd ?? null),
     dayLabels: dayNames,
+    thisWeekMondayIso: thisWeekKey,
     thisLabel: "Diese Woche",
     lastLabel: "Vorwoche",
     lastYearLabel: `Vorjahr (KW${isoWeekNumber(lastYearMonday)})`,
@@ -947,6 +948,35 @@ function buildYearCompare(monthly) {
   };
 }
 
+// Zeichnet eine gestrichelte Trennlinie + Beschriftung im Tagesumsatz-Balkendiagramm
+// genau an dem Tag, an dem die aktuelle Abrechnungsperiode beginnt (Ablesezeit) - die
+// Balken davor gehoeren noch zur Vorwoche (Nutzer-Feedback 20.08.2026). Als eigenes
+// Inline-Plugin statt externer CDN-Abhaengigkeit (Projekt-Prinzip "kein Build-Schritt").
+const readoutLinePlugin = {
+  id: "readoutLine",
+  afterDatasetsDraw(chartInstance, _args, opts) {
+    const idx = opts?.dayIndex;
+    if (idx === null || idx === undefined || idx <= 0) return;
+    const { ctx, chartArea, scales } = chartInstance;
+    const xScale = scales.x;
+    const bandWidth = xScale.getPixelForValue(1) - xScale.getPixelForValue(0);
+    const boundaryX = xScale.getPixelForValue(idx) - bandWidth / 2;
+    ctx.save();
+    ctx.strokeStyle = "#FF8A1F";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(boundaryX, chartArea.top);
+    ctx.lineTo(boundaryX, chartArea.bottom);
+    ctx.stroke();
+    ctx.fillStyle = "#FF8A1F";
+    ctx.font = "9px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("neue Woche", boundaryX + 3, chartArea.top + 9);
+    ctx.restore();
+  },
+};
+
 function updateChart(range) {
   currentRange = range;
   if (!latestData) return;
@@ -994,7 +1024,18 @@ function updateChart(range) {
         : buildYearCompare(latestData.history?.monthly ?? []);
 
     if (range === "weekly" && cmp) {
-      weekDailyBars = { labels: cmp.dayLabels, values: cmp.thisWeekDailyUsd };
+      // Die Balken sind Montag-verankert (Kalenderwoche), die tatsaechliche
+      // Abrechnungsperiode beginnt aber erst mit der Ablesezeit - Tage davor gehoeren
+      // noch zur Vorwoche (Nutzer-Feedback 20.08.2026: "optisch kenntlich machen, ab
+      // welchem Tag die neue Zeitrechnung laeuft").
+      let readoutDayIndex = null;
+      if (latestData.readoutTimeWeekly && cmp.thisWeekMondayIso) {
+        const mondayMs = new Date(cmp.thisWeekMondayIso + "T00:00:00Z").getTime();
+        const readoutMs = new Date(latestData.readoutTimeWeekly).getTime();
+        const idx = Math.round((readoutMs - mondayMs) / (24 * 60 * 60 * 1000));
+        if (idx >= 0 && idx <= 6) readoutDayIndex = idx;
+      }
+      weekDailyBars = { labels: cmp.dayLabels, values: cmp.thisWeekDailyUsd, readoutDayIndex };
     }
 
     if (cmp) {
@@ -1125,14 +1166,24 @@ function updateChart(range) {
   if (weekDailyBars) {
     dailyBarWrap.classList.remove("hidden");
     if (dailyBarChart) dailyBarChart.destroy();
+    // Balken vor der Ablesezeit (noch Vorwoche) in Blau, ab der Ablesezeit in Amber -
+    // dieselbe Farbsprache wie ueberall sonst im Dashboard (Amber = aktuelle Periode,
+    // Blau = Vorperiode).
+    const barColors = weekDailyBars.labels.map((_, i) =>
+      weekDailyBars.readoutDayIndex !== null && i < weekDailyBars.readoutDayIndex ? "#3355FF" : "#FF8A1F"
+    );
     dailyBarChart = new Chart(document.getElementById("dailyBarChart"), {
       type: "bar",
       data: {
         labels: weekDailyBars.labels,
-        datasets: [{ data: weekDailyBars.values, backgroundColor: "#FF8A1F", borderRadius: 4 }],
+        datasets: [{ data: weekDailyBars.values, backgroundColor: barColors, borderRadius: 4 }],
       },
+      plugins: [readoutLinePlugin],
       options: {
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          readoutLine: { dayIndex: weekDailyBars.readoutDayIndex },
+        },
         scales: {
           x: { ticks: { color: "#9aa0c7", font: { size: 10 } }, grid: { display: false } },
           y: { ticks: { color: "#9aa0c7" }, grid: { color: "rgba(148, 163, 199, 0.35)" } },
