@@ -117,6 +117,40 @@ Einschätzung dazu:
 - **Bewertung**: akzeptables Risiko, klar abgegrenzter Blast Radius, kein
   Kompromittierungspfad zu sensibleren Systemen.
 
+## 🆕 Nachtrag 20.08.2026: Wöchentlicher Email-Report + Branchennews-Sammlung
+
+Zwei neue Funktionalitäten, beide nur per Zeit-Trigger (kein neuer HTTP-Endpunkt,
+also kein neuer über `ACCESS_TOKEN` erreichbarer Angriffsvektor):
+
+**Wöchentlicher Email-Report** (`sendWeeklyReportEmail`, montags per Trigger):
+- Nutzt `MailApp` (Googles eingebauter Mailversand unter dem eigenen Konto) statt
+  einer externen Mail-API — **kein neues Secret/SMTP-Passwort**.
+- Versand ausschließlich an das eigene Google-Konto (oder eine per Script-Property
+  `REPORT_RECIPIENT_EMAIL` selbst festgelegte Adresse) — kein Empfänger von außen
+  beeinflussbar.
+- Einmalige Google-Berechtigung nötig ("E-Mails senden") — nur der Kontoinhaber
+  selbst kann das bestätigen (Passkey/Biometrie), wurde am 20.08.2026 erteilt.
+- **Schaden im schlimmsten Fall**: keiner ersichtlich — der Trigger läuft
+  serverseitig unter dem eigenen Google-Konto, sendet ausschließlich an sich selbst,
+  enthält keine Secrets/Tokens im Mailinhalt.
+
+**Branchennews-Sammlung** (`fetchIndustryNews`, täglich per Trigger):
+- Ruft vier öffentliche RSS-Feeds ab (Voicebot.ai, Synthedia, TechCrunch AI,
+  VentureBeat AI) — alles unauthentifizierte GET-Requests ohne mitgesendete
+  Nutzerdaten, keine Query-Parameter mit personenbezogenen Daten.
+- Ergebnisse (Titel, Link, Quelle, Datum) landen in einem neuen Sheet-Tab
+  "IndustryNews" und werden über den bestehenden `doGet()`-Payload ausgeliefert —
+  weiterhin hinter demselben `ACCESS_TOKEN` wie alle anderen Daten.
+- Titel-Übersetzung per `LanguageApp` (ebenfalls eingebauter Google-Dienst, kein
+  externer API-Key).
+- **Schaden im schlimmsten Fall bei `ACCESS_TOKEN`-Leak**: ein Angreifer sähe
+  zusätzlich zu den ohnehin sichtbaren Umsatzdaten auch die gesammelten
+  Branchennews-Überschriften — rein öffentlich verfügbare, bereits woanders
+  publizierte Information, kein zusätzlicher Schaden.
+- **Neuer Netzwerk-Traffic**: einmal täglich vier ausgehende GET-Requests an die
+  vier genannten Domains, keine Rückschlüsse auf sensible Daten möglich (reiner
+  Nachrichtenabruf).
+
 ## Nächste Schritte
 
 - [ ] **Token rotieren** (`ACCESS_TOKEN`/`BRIDGE_TOKEN`) — wird jetzt umgesetzt (neuer Zufallstoken, Code.gs + index.html + iOS Config.swift aktualisiert, neu deployed)
