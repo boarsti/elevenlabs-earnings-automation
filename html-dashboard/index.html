@@ -70,6 +70,11 @@
   }
   body { background: var(--bg); color: var(--text); }
   .muted { color: var(--muted); }
+  /* Insights-Popup immer weiss/dunkelgrau statt themeabhaengig - im Dark Mode setzte
+     sich die (dunkle) .card-Farbe kaum vom (ebenfalls dunklen) Seitenhintergrund ab
+     (Nutzer-Feedback 20.08.2026). */
+  #insightsPopover { background: #ffffff; color: #2b2f3a; border-color: #e2e4ef; }
+  #insightsPopover .muted { color: #6b7280; }
 </style>
 </head>
 <body class="min-h-screen p-4">
@@ -118,6 +123,7 @@
           <p id="lastDataPointLabel" class="text-xs font-num font-medium muted">Letzter Datenpunkt: —</p>
           <button id="refreshBtn" class="text-sm muted" style="line-height:1;" title="Jetzt neu von der Bridge abfragen">↻</button>
         </div>
+        <p class="text-xs muted font-num">Kurs: <span id="fxRate">—</span></p>
       </div>
     </header>
 
@@ -169,8 +175,8 @@
       <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
         <h2 class="font-display font-bold">Verlauf</h2>
         <div class="flex gap-2 text-sm items-center flex-wrap">
-          <button id="btnDaily" data-range="daily" class="range-btn px-3 py-1 rounded-full bg-amber text-white">Tag</button>
-          <button id="btnWeekly" data-range="weekly" class="range-btn px-3 py-1 rounded-full">Woche</button>
+          <button id="btnDaily" data-range="daily" class="range-btn px-3 py-1 rounded-full">Tag</button>
+          <button id="btnWeekly" data-range="weekly" class="range-btn px-3 py-1 rounded-full bg-amber text-white">Woche</button>
           <button id="btnMonthly" data-range="monthly" class="range-btn px-3 py-1 rounded-full">Monat</button>
           <button id="btnYearly" data-range="yearly" class="range-btn px-3 py-1 rounded-full">Jahr</button>
           <button data-range="total" class="range-btn px-3 py-1 rounded-full">Gesamt</button>
@@ -205,12 +211,6 @@
         </div>
       </div>
     </section>
-
-    <p class="text-center text-xs muted font-num">
-      Letzte Aktualisierung: <span id="lastUpdated">—</span>
-      &nbsp;·&nbsp; Nächster Abrufversuch in <span id="countdown">—</span>
-      &nbsp;·&nbsp; Kurs: <span id="fxRate">—</span>
-    </p>
   </div>
 
   <!-- Bildschirmschoner/Sperre: aktiviert sich nach 10 Min. Inaktivitaet, PIN-
@@ -279,7 +279,6 @@ let dailyBarChart;
 let latestData = null;
 let currentSeasonalHints = {}; // dataIndex -> Hinweistext, nur in der "Gesamt"-Ansicht befuellt
 let currentHolidayHints = {}; // dataIndex -> Ferien-Hinweistext, nur in der "Gesamt"-Ansicht befuellt
-let nextTickAt = Date.now() + POLL_INTERVAL_MS;
 
 async function fetchData() {
   const url = `${BRIDGE_URL}?token=${encodeURIComponent(BRIDGE_TOKEN)}`;
@@ -785,9 +784,6 @@ function render(data) {
   }
   lastDataPointEl.classList.toggle("text-amber-deep", data.stale);
   lastDataPointEl.classList.toggle("muted", !data.stale);
-  document.getElementById("lastUpdated").textContent = data.lastUpdated
-    ? new Date(data.lastUpdated).toLocaleString("de-DE")
-    : "—";
 
   // EUR-Schaetzung des laufenden Wochen-USD-Werts zum aktuellen Kurs (Nutzer-
   // Feedback 19.08.2026) - der tatsaechliche EUR-Betrag steht erst nach der
@@ -879,7 +875,7 @@ function render(data) {
   updateChart(currentRange);
 }
 
-let currentRange = "daily";
+let currentRange = "weekly";
 
 // Montag-verankerter ISO-Wochenschluessel ("YYYY-MM-DD" des Wochenmontags) - rein
 // kalendarisch, unabhaengig vom ElevenLabs-Ablesezeitpunkt (fuer die visuelle
@@ -1436,15 +1432,6 @@ async function tick() {
   } catch (e) {
     console.error("Konnte Daten nicht laden:", e);
   }
-  nextTickAt = Date.now() + POLL_INTERVAL_MS;
-}
-
-function updateCountdown() {
-  const remainingMs = Math.max(0, nextTickAt - Date.now());
-  const totalSec = Math.ceil(remainingMs / 1000);
-  const min = Math.floor(totalSec / 60);
-  const sec = totalSec % 60;
-  document.getElementById("countdown").textContent = `${min}:${String(sec).padStart(2, "0")}`;
 }
 
 // Beschriftet die Zeitraum-Buttons mit dem konkreten aktuellen Zeitraum statt
@@ -1502,7 +1489,6 @@ document.getElementById("refreshBtn").addEventListener("click", async () => {
 
 tick();
 setInterval(tick, POLL_INTERVAL_MS);
-setInterval(updateCountdown, 1000);
 </script>
 </body>
 </html>
