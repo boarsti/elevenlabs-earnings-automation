@@ -9,6 +9,21 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Collector-Tagesbucket auf Abrechnungstag statt Mitternacht umgestellt**:
+  `TagesumsatzUSD`/`Datum` in `collector/src/collect.js` wurden bisher strikt nach
+  Kalendertag (Europe/Berlin-Mitternacht) gebucketet, unabhängig von der
+  tatsächlichen täglichen Ablesezeit (11:59) — kurz nach Mitternacht zeigte der
+  aktuelle Tag dadurch fälschlich einen winzigen Bruchteilwert. Neue Funktion
+  `billingDayInBerlin()` fällt auf den Vortag zurück, bis die Ablesezeit erreicht
+  ist (identisch zu `computeDailyAnchorMs()` in `apps-script/Code.gs`) — Collector
+  und Dashboard teilen sich jetzt denselben Tages-Anker. Bekannter
+  Übergangs-Nebeneffekt: eine einzelne "21.08."-Zeile mit nur ~1h Teilumsatz bleibt
+  als kleines Datenartefakt stehen, bis sie manuell bereinigt wird.
+  ([43605c4](../../commit/43605c4))
+- **Neues Logo in Dashboard-Header + Email**: vom Nutzer bereitgestelltes
+  Balken-Icon ersetzt das bisherige Logo, unbeschnitten (volle Komposition
+  erhalten) und von ~72 KB auf ~11 KB verkleinert; Anzeigegröße von 40px auf
+  50px erhöht. ([6bdbacd](../../commit/6bdbacd))
 - **Email-Report im Dashboard-Design + Wochenchart/Prognosen + Datenlücken-Fix**:
   der Wochenreport (`sendWeeklyReportEmail`) übernimmt jetzt 1:1 das Dashboard-
   Design (Dark-Mode-Farbschema, Logo, Fonts, responsives Layout), zeigt
