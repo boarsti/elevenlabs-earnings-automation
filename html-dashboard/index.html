@@ -113,13 +113,13 @@
     <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
       <div id="cardSinceYesterday" class="card p-5 text-center">
         <p id="sinceLabel" class="text-xs muted mb-1 font-medium">Seit gestern</p>
-        <p id="sinceYesterday" class="text-4xl font-display font-black font-num">$0.00</p>
+        <p id="sinceYesterday" class="text-4xl font-display font-black font-num">0,00 $</p>
         <p id="bestDayRecord" class="text-xs muted font-num mt-1">&nbsp;</p>
         <p id="sinceYesterdayVsLastYear" class="text-xs muted font-num mt-1">&nbsp;</p>
       </div>
       <div class="card p-5 text-center">
         <p class="text-xs muted mb-1 font-medium">Diese Woche</p>
-        <p id="thisWeekUsd" class="text-4xl font-display font-black font-num">$0.00</p>
+        <p id="thisWeekUsd" class="text-4xl font-display font-black font-num">0,00 $</p>
         <p id="thisWeekUsdPrev" class="text-xs muted font-num mt-1">&nbsp;</p>
         <p id="thisWeekEurEstimate" class="text-xs muted font-num mt-1">&nbsp;</p>
         <p id="bestWeekRecord" class="text-xs muted font-num mt-1">&nbsp;</p>
@@ -127,8 +127,9 @@
       </div>
       <div class="card p-5 text-center">
         <p class="text-xs muted mb-1 font-medium">Ø pro Tag (diese Woche)</p>
-        <p id="avgDaily" class="text-4xl font-display font-black font-num">$0.00</p>
+        <p id="avgDaily" class="text-4xl font-display font-black font-num">0,00 $</p>
         <p id="avgDailyPrev" class="text-xs muted font-num mt-1">&nbsp;</p>
+        <p id="avgDailyBasis" class="text-xs muted font-num mt-1">&nbsp;</p>
       </div>
     </section>
 
@@ -288,8 +289,8 @@ async function triggerCollector() {
 }
 
 const deNumberFmt = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-function fmtUsd(n) { return `$${deNumberFmt.format(Number(n ?? 0))}`; }
-function fmtEur(n) { return `€${deNumberFmt.format(Number(n ?? 0))}`; }
+function fmtUsd(n) { return `${deNumberFmt.format(Number(n ?? 0))} $`; }
+function fmtEur(n) { return `${deNumberFmt.format(Number(n ?? 0))} €`; }
 function fmtDateTime(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -652,6 +653,17 @@ function render(data) {
   applyTrendText("avgDailyPrev", data.avgDailyUsd !== null && data.avgDailyUsd !== undefined
     && data.lastWeekAvgDailyUsd !== null && data.lastWeekAvgDailyUsd !== undefined
     ? data.avgDailyUsd - data.lastWeekAvgDailyUsd : null);
+  // Rechenbasis fuer "Ø pro Tag": ueber wie viele volle Tage + Stunden seit der
+  // Ablesezeit sich der Durchschnitt tatsaechlich bildet (Nutzer-Feedback 20.08.2026).
+  const avgDailyBasisEl = document.getElementById("avgDailyBasis");
+  if (data.avgDailyUsd !== null && data.avgDailyUsd !== undefined && data.readoutTimeWeekly) {
+    const elapsedMs = Date.now() - new Date(data.readoutTimeWeekly).getTime();
+    const elapsedDays = Math.floor(elapsedMs / (24 * 60 * 60 * 1000));
+    const elapsedHours = Math.floor((elapsedMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+    avgDailyBasisEl.textContent = `berechnet aus ${elapsedDays}T ${elapsedHours}Std`;
+  } else {
+    avgDailyBasisEl.textContent = " ";
+  }
 
   document.getElementById("thisWeekEur").textContent = fmtEur(data.thisWeekEur);
   document.getElementById("thisWeekEurPrev").textContent =
@@ -703,8 +715,10 @@ function render(data) {
   // EUR-Schaetzung des laufenden Wochen-USD-Werts zum aktuellen Kurs (Nutzer-
   // Feedback 19.08.2026) - der tatsaechliche EUR-Betrag steht erst nach der
   // woechentlichen Abrechnung fest, das hier ist nur eine Naeherung zum Live-Kurs.
-  document.getElementById("thisWeekEurEstimate").textContent =
+  const thisWeekEurEstimateEl = document.getElementById("thisWeekEurEstimate");
+  thisWeekEurEstimateEl.textContent =
     data.fxRateUsdEur ? `bis jetzt ca. ${fmtEur(data.thisWeekUsdNet * data.fxRateUsdEur)}` : " ";
+  thisWeekEurEstimateEl.style.color = data.fxRateUsdEur ? TREND_UP_COLOR : "";
 
   // Rekorde + Prognose (Insights, Nutzer-Feedback 19.08.2026)
   const { bestDay, bestWeek } = computeRecords(data);
@@ -715,8 +729,9 @@ function render(data) {
     ? `Rekord Woche: ${fmtEur(bestWeek.eur)} (${fmtDateTime(bestWeek.weekStart).slice(0, 5)})`
     : " ";
   const projection = computeWeekProjection(data);
-  document.getElementById("weekProjection").textContent =
-    projection !== null ? `Prognose bis Wochenende: ~${fmtUsd(projection)}` : " ";
+  const weekProjectionEl = document.getElementById("weekProjection");
+  weekProjectionEl.textContent = projection !== null ? `Prognose bis Wochenende: ~${fmtUsd(projection)}` : " ";
+  weekProjectionEl.style.color = projection !== null ? "#3355FF" : "";
 
   // Sparkline + Trend-Pfeil (letzte 8 Wochen) + Muster-/Notiz-Popover
   renderSparkline(weekly);
@@ -985,7 +1000,33 @@ const readoutLinePlugin = {
     ctx.fillStyle = "#FF8A1F";
     ctx.font = "9px sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("neue Woche", boundaryX + 3, chartArea.top + 9);
+    ctx.fillText(opts?.label || "neue Woche", boundaryX + 3, chartArea.top + 9);
+    ctx.restore();
+  },
+};
+
+// Waagerechte gepunktete Linie beim Tagesdurchschnitt (data.avgDailyUsd, identisch
+// zum Wert in Karte "Ø pro Tag") im Tagesumsatz-Balkendiagramm (Nutzer-Feedback
+// 20.08.2026).
+const avgLinePlugin = {
+  id: "avgLine",
+  afterDatasetsDraw(chartInstance, _args, opts) {
+    const value = opts?.value;
+    if (value === null || value === undefined) return;
+    const { ctx, chartArea, scales } = chartInstance;
+    const y = scales.y.getPixelForValue(value);
+    ctx.save();
+    ctx.strokeStyle = "#e7e9f7";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath();
+    ctx.moveTo(chartArea.left, y);
+    ctx.lineTo(chartArea.right, y);
+    ctx.stroke();
+    ctx.fillStyle = "#e7e9f7";
+    ctx.font = "8px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(`Ø ${Math.round(value)} $`, chartArea.right, y - 3);
     ctx.restore();
   },
 };
@@ -1006,7 +1047,7 @@ const barValueLabelsPlugin = {
     meta.data.forEach((bar, i) => {
       const v = values[i];
       if (v === null || v === undefined) return;
-      ctx.fillText(`$${Math.round(v)}`, bar.x, bar.y - 4);
+      ctx.fillText(`${Math.round(v)} $`, bar.x, bar.y - 4);
     });
     ctx.restore();
   },
@@ -1070,7 +1111,19 @@ function updateChart(range) {
         const idx = Math.round((readoutMs - mondayMs) / (24 * 60 * 60 * 1000));
         if (idx >= 0 && idx <= 6) readoutDayIndex = idx;
       }
-      weekDailyBars = { labels: cmp.dayLabels, values: cmp.thisWeekDailyUsd, readoutDayIndex };
+      // Praeziser Grenzlinien-Text mit Wochentag + Uhrzeit statt "heute" - "heute" waere
+      // an anderen Wochentagen als dem Ablesetag irrefuehrend (Nutzer-Feedback 20.08.2026).
+      const readoutTimeLabel = latestData.readoutTimeWeekly
+        ? new Date(latestData.readoutTimeWeekly).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+        : "";
+      const readoutDayName = readoutDayIndex !== null ? cmp.dayLabels[readoutDayIndex] : "";
+      weekDailyBars = {
+        labels: cmp.dayLabels,
+        values: cmp.thisWeekDailyUsd,
+        readoutDayIndex,
+        readoutLabel: readoutDayIndex !== null ? `neue Woche ab ${readoutDayName}, ${readoutTimeLabel}` : "neue Woche",
+        avgDailyUsd: latestData.avgDailyUsd,
+      };
     }
 
     if (cmp) {
@@ -1219,13 +1272,14 @@ function updateChart(range) {
         labels: weekDailyBars.labels,
         datasets: [{ data: weekDailyBars.values, backgroundColor: barColors, borderRadius: 4 }],
       },
-      plugins: [readoutLinePlugin, barValueLabelsPlugin],
+      plugins: [readoutLinePlugin, barValueLabelsPlugin, avgLinePlugin],
       options: {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
           legend: { display: false },
-          readoutLine: { dayIndex: weekDailyBars.readoutDayIndex },
+          readoutLine: { dayIndex: weekDailyBars.readoutDayIndex, label: weekDailyBars.readoutLabel },
+          avgLine: { value: weekDailyBars.avgDailyUsd },
         },
         scales: {
           x: { ticks: { color: "#9aa0c7", font: { size: 10 } }, grid: { display: false } },
