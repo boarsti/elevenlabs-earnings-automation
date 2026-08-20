@@ -9,6 +9,21 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Feld1-Vergleich "ggü. Vorwoche" repariert + Tooltip-Text vereinfacht**: Die
+  EUR-Abrechnungskarte im Email-Report zeigte oft nur "—" statt eines
+  Vergleichswerts, weil `data.thisWeekVsLastWeekPct` intern den USD-
+  Tagesumsatz-Trend vergleicht statt der tatsächlich gezeigten EUR-Auszahlung.
+  Berechnet den Vergleich jetzt direkt aus den Auszahlungszeilen als echten
+  +/- EUR-Betrag zur Vorwoche. Zusätzlich: Balken-Tooltip zeigt nur noch
+  "▲/▼ X,X%" ohne den überflüssigen Zusatz "ggü. vorherigem".
+  ([e5a5f7e](../../commit/e5a5f7e), [398f1b5](../../commit/398f1b5))
+- **Collector-Fix live auf dem GitHub-Actions-Repo**: der Tagesanker-Fix
+  (`billingDayInBerlin()`, siehe Eintrag unten) wurde zusätzlich sicher als
+  isolierter Einzel-Commit auf `origin/main` (`boarsti/elevenlabs-earnings-
+  automation`) gepusht, ohne die dort bereits bereinigte Historie anzutasten -
+  greift ab dem nächsten Collector-Lauf (alle 15 Minuten). Commit `cfcc66c`
+  auf `origin/main` des Collector-Repos (separates GitHub-Repo, nicht dieses
+  lokale Projekt-Repo).
 - **Email-Report: EUR-Monatsprognose, rollover-basierter Versand, klarere Betreffzeile**:
   "Prognose bis Monatsende" jetzt in EUR statt USD; Versand nicht mehr fix
   montags 8 Uhr, sondern `maybeSendWeeklyReportEmail()` prüft alle 15 Minuten
