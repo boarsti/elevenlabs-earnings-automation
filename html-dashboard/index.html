@@ -196,11 +196,29 @@
     </section>
 
     <section class="card p-3">
-      <button id="payoutToggle" class="w-full flex items-center justify-between text-left">
-        <h2 class="font-display font-bold">Alle Auszahlungen</h2>
-        <span id="payoutToggleLabel" class="muted text-sm font-medium">▸ anzeigen</span>
-      </button>
+      <div class="w-full flex items-center justify-between">
+        <button id="payoutToggle" class="flex-1 flex items-center justify-between text-left">
+          <h2 class="font-display font-bold">Alle Auszahlungen</h2>
+          <span id="payoutToggleLabel" class="muted text-sm font-medium">▸ anzeigen</span>
+        </button>
+        <!-- Steuerlicher/unabhängiger Nachweis (Nutzer-Feedback 20.08.2026): erzeugt
+             eine herunterladbare, datierte CSV-Momentaufnahme aller Auszahlungen -
+             unabhängig von Google/ElevenLabs archivierbar. Rein clientseitig (Blob +
+             <a download>), kein Server beteiligt. Eigener Button statt verschachtelt
+             im Toggle-Button, sonst würde ein Klick beides gleichzeitig auslösen. -->
+        <button id="csvExportBtn" class="muted text-sm font-medium hover:text-white ml-3" title="Alle Auszahlungen als CSV-Datei herunterladen (für Steuerunterlagen/Backup)">⬇ CSV</button>
+      </div>
       <div id="payoutContent" class="hidden mt-3">
+        <p class="text-xs muted mb-1 font-medium">Monatsübersicht</p>
+        <div class="max-h-48 overflow-y-auto mb-4">
+          <table class="w-full text-sm">
+            <thead class="muted text-left sticky top-0" style="background:var(--card-bg)">
+              <tr><th class="py-1">Monat</th><th>Auszahlungen</th><th>Summe EUR</th><th>Ø/Woche</th><th>Δ Vormonat</th></tr>
+            </thead>
+            <tbody id="monthlySummaryBody"></tbody>
+          </table>
+        </div>
+        <p class="text-xs muted mb-1 font-medium">Einzelne Wochen</p>
         <div class="max-h-96 overflow-y-auto">
           <table class="w-full text-sm">
             <thead class="muted text-left sticky top-0" style="background:var(--card-bg)">
@@ -872,6 +890,8 @@ function render(data) {
     return `<tr class="border-t" style="border-color:var(--card-border)"><td class="py-1">${fmtDateTime(w.weekStart)}</td><td class="font-num muted">${kwLabel}</td><td>${fmtEur(w.eur)}</td><td class="font-num">${avgPerDay}</td><td class="font-num">${deltaCell}</td><td class="font-num">${deltaYearCell}</td><td style="color:${statusColor}">${statusLabel}</td></tr>`;
   }).join("");
 
+  renderMonthlySummary(weekly);
+
   updateChart(currentRange);
 }
 
@@ -1424,6 +1444,78 @@ document.getElementById("payoutToggle").addEventListener("click", () => {
   const label = document.getElementById("payoutToggleLabel");
   const nowHidden = content.classList.toggle("hidden");
   label.textContent = nowHidden ? "▸ anzeigen" : "▾ verbergen";
+});
+
+// Monatsübersicht in "Alle Auszahlungen" (Nutzer-Feedback 20.08.2026: für den
+// schnellen Überblick, z.B. beim Steuer-Nachweis "wie viel kam in Monat X rein").
+// Gruppiert clientseitig aus den ohnehin geladenen Wochendaten statt einen eigenen
+// Backend-Aufruf zu brauchen - Monat = Kalendermonat des Wochenstart-Datums.
+const monthNamesLong = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+function renderMonthlySummary(weekly) {
+  const byMonth = {};
+  weekly.forEach((w) => {
+    const mk = w.weekStart.slice(0, 7); // "YYYY-MM"
+    (byMonth[mk] = byMonth[mk] || []).push(w);
+  });
+  const monthKeys = Object.keys(byMonth).sort();
+  const tbody = document.getElementById("monthlySummaryBody");
+  tbody.innerHTML = [...monthKeys].reverse().map((mk, idxRev) => {
+    const rows = byMonth[mk];
+    const sumEur = rows.reduce((a, w) => a + (w.eur || 0), 0);
+    const avgPerWeek = sumEur / rows.length;
+    const origIdx = monthKeys.length - 1 - idxRev;
+    const prevKey = origIdx > 0 ? monthKeys[origIdx - 1] : null;
+    const prevSum = prevKey ? byMonth[prevKey].reduce((a, w) => a + (w.eur || 0), 0) : null;
+    let deltaCell = "—";
+    if (prevSum) {
+      const pct = ((sumEur - prevSum) / prevSum) * 100;
+      const up = pct >= 0;
+      deltaCell = `<span style="color:${up ? TREND_UP_COLOR : TREND_DOWN_COLOR}">${up ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}%</span>`;
+    }
+    const [y, m] = mk.split("-");
+    const monthLabel = `${monthNamesLong[Number(m) - 1]} ${y}`;
+    return `<tr class="border-t" style="border-color:var(--card-border)"><td class="py-1">${monthLabel}</td><td class="font-num muted">${rows.length}</td><td>${fmtEur(sumEur)}</td><td class="font-num">${fmtEur(avgPerWeek)}</td><td class="font-num">${deltaCell}</td></tr>`;
+  }).join("");
+}
+
+// CSV-Export "Alle Auszahlungen" (Nutzer-Feedback 20.08.2026): unabhängige, lokal
+// archivierbare Momentaufnahme für Steuerunterlagen bzw. als Absicherung, falls
+// ElevenLabs die Seite ändert oder der Google-Zugriff mal fehlt - rein clientseitig
+// per Blob-Download, kein Server/keine Fremdübertragung beteiligt. Semikolon als
+// Trenner + Komma als Dezimaltrennzeichen (deutsches Excel-Standardformat), UTF-8-
+// BOM voran, damit Umlaute/€ beim direkten Öffnen in Excel korrekt erscheinen.
+function csvEscape(v) {
+  const s = String(v ?? "");
+  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function exportPayoutsCsv() {
+  const weekly = latestData?.history?.weekly ?? [];
+  const header = ["Woche ab", "KW", "EUR", "Ø pro Tag (EUR)", "Status"];
+  const rows = weekly.map((w) => {
+    const paid = w.status === "Paid";
+    const statusLabel = paid ? "Ausgezahlt" : w.status === "Pending" ? "Ausstehend" : (w.status || "");
+    return [
+      new Date(w.weekStart).toLocaleDateString("de-DE"),
+      `KW${isoWeekNumber(new Date(w.weekStart))}`,
+      Number(w.eur ?? 0).toFixed(2).replace(".", ","),
+      w.avgPerDayEur === null || w.avgPerDayEur === undefined ? "" : Number(w.avgPerDayEur).toFixed(2).replace(".", ","),
+      statusLabel,
+    ];
+  });
+  const csvContent = [header, ...rows].map((r) => r.map(csvEscape).join(";")).join("\r\n");
+  const blob = new Blob(["﻿" + csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `elevenlabs-auszahlungen-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+document.getElementById("csvExportBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  exportPayoutsCsv();
 });
 
 async function tick() {
