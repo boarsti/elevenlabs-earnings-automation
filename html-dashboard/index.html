@@ -1904,7 +1904,18 @@ function updateChart(range) {
                   const total = real + (ctx.parsed.y || 0);
                   return `Prognose gesamt: ~${fmtThousands(total)} ${unit}`;
                 }
-                return `${fmtThousands(ctx.parsed.y)} ${unit}`;
+                // Nutzer-Feedback 21.08.2026: "so wie es ist, ist das too much, die
+                // Werte stehen ja ueber den Balken" - der Wert selbst steht schon als
+                // Beschriftung ueber dem Balken (barValueLabelsPlugin), der Tooltip
+                // wiederholte ihn nur. Stattdessen jetzt die Veraenderung zum
+                // VORHERIGEN Balken in Prozent (echter Mehrwert statt Wiederholung).
+                const prev = ctx.dataIndex > 0 ? ctx.chart.data.datasets[0].data[ctx.dataIndex - 1] : null;
+                if (prev === null || prev === undefined || prev === 0) {
+                  return `${fmtThousands(ctx.parsed.y)} ${unit}`;
+                }
+                const pct = ((ctx.parsed.y - prev) / Math.abs(prev)) * 100;
+                const up = pct >= 0;
+                return `${up ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}% ggü. vorherigem`;
               },
             },
           },

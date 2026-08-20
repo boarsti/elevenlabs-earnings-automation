@@ -534,6 +534,10 @@ function sendWeeklyReportEmail() {
 
   const dailyHistory = data.history.daily || [];
   const monthProjectionUsd = computeMonthProjectionGs(dailyHistory, new Date().getFullYear(), new Date().getMonth() + 1);
+  // Nutzer-Feedback 21.08.2026: "Prognose bis Monatsende muss in EUR umgerechnet
+  // werden" - dieselbe Umrechnung wie ueberall sonst im Report (data.fxRateUsdEur),
+  // damit die Monatsprognose direkt mit dem EUR-Ist-Wert darueber vergleichbar ist.
+  const monthProjectionEur = data.fxRateUsdEur ? monthProjectionUsd * data.fxRateUsdEur : null;
   const yearProjectionEur = computeYearProjectionGs(data.thisYearEur);
   const weeklyChartBlob = buildWeeklyChartBlob(dailyHistory);
 
@@ -620,7 +624,7 @@ function sendWeeklyReportEmail() {
               <span style="font-size:13px;color:${EMAIL_COLOR_MUTED};">Dieser Monat (EUR)</span><br>
               <span style="font-family:${EMAIL_FONT_NUM};font-size:16px;font-weight:700;color:${EMAIL_COLOR_TEXT};">${fmtEurGs(data.thisMonthEur)}</span>
               <span style="font-family:${EMAIL_FONT_NUM};font-size:12px;color:${EMAIL_COLOR_MUTED};"> (Vormonat: ${fmtEurGs(data.lastMonthEur)})</span><br>
-              <span style="font-family:${EMAIL_FONT_NUM};font-size:12px;color:${EMAIL_COLOR_TREND_UP};">Prognose bis Monatsende: ~${fmtUsdGs(monthProjectionUsd)}</span>
+              <span style="font-family:${EMAIL_FONT_NUM};font-size:12px;color:${EMAIL_COLOR_TREND_UP};">Prognose bis Monatsende: ~${fmtEurGs(monthProjectionEur)}</span>
             </td>
           </tr>
           <tr>
@@ -663,36 +667,52 @@ function sendWeeklyReportEmail() {
   MailApp.sendEmail(mailOptions);
 }
 
+// Prueft bei jedem Trigger-Tick, ob seit dem letzten Mailversand ein NEUER
+// woechentlicher Rollover stattgefunden hat (status.readoutTimeWeekly hat sich
+// geaendert) - falls ja, sofort den Report verschicken. Nutzer-Anforderung
+// 21.08.2026: "nicht Montagmorgen 08:00 Uhr, sondern exakt unmittelbar nach dem
+// von ElevenLabs selbst gewaehlten Zeitpunkt der Abrechnung" - der Rollover-
+// Zeitpunkt ist nicht fest (aktuell z.B. dienstags ~11:59, kann variieren), daher
+// kein fester Wochentag/Uhrzeit-Trigger mehr moeglich, sondern Erkennung ueber den
+// zuletzt bekannten Status. PropertiesService speichert die zuletzt vermailte
+// Ablesezeit dauerhaft (ueberlebt Skript-Neustarts), damit kein doppelter Versand
+// bei mehreren Trigger-Ticks derselben Woche passiert.
+function maybeSendWeeklyReportEmail() {
+  const status = readStatus(SpreadsheetApp.getActiveSpreadsheet());
+  const readout = status.readoutTimeWeekly;
+  if (!readout) return; // noch kein einziger Collector-Lauf bekannt
+  const props = PropertiesService.getScriptProperties();
+  const lastEmailed = props.getProperty("LAST_EMAILED_READOUT_TIME") || "";
+  if (readout === lastEmailed) return; // fuer diesen Rollover wurde bereits verschickt
+  sendWeeklyReportEmail();
+  props.setProperty("LAST_EMAILED_READOUT_TIME", readout);
+}
+
 // EINMALIG von Hand ausfuehren (Apps-Script-Editor: Funktion "setupWeeklyReportTrigger"
 // im Dropdown auswaehlen, "Ausfuehren" klicken - siehe apps-script/README.md fuer die
-// genaue Klickfolge). Richtet den woechentlichen Montag-Trigger ein. Entfernt zuvor
-// einen evtl. schon bestehenden Trigger fuer sendWeeklyReportEmail (Idempotenz - kein
-// doppelter Versand, falls die Funktion mehrfach ausgefuehrt wird).
-//
-// WICHTIG: Apps-Script-Zeit-Trigger sind NICHT sekundengenau - "atHour(8)" feuert
-// irgendwann im Fenster 8:00-9:00 Uhr (laut Google-Dokumentation), typischerweise
-// naeher an 8:00 als an 9:00, aber ohne Garantie auf die Minute. Fuer einen woechentlichen
-// Report ist das in der Praxis unkritisch.
+// genaue Klickfolge). Richtet den Rollover-Erkennungs-Trigger ein (alle 15 Minuten,
+// getaktet wie der Collector - siehe .github/workflows/collect.yml - damit ein
+// frischer Rollover zeitnah erkannt wird). Entfernt zuvor einen evtl. schon
+// bestehenden Trigger (Idempotenz - kein doppelter Trigger, falls die Funktion
+// mehrfach ausgefuehrt wird).
 function setupWeeklyReportTrigger() {
   ScriptApp.getProjectTriggers().forEach((t) => {
-    if (t.getHandlerFunction() === "sendWeeklyReportEmail") ScriptApp.deleteTrigger(t);
+    if (t.getHandlerFunction() === "sendWeeklyReportEmail" || t.getHandlerFunction() === "maybeSendWeeklyReportEmail") {
+      ScriptApp.deleteTrigger(t);
+    }
   });
-  ScriptApp.newTrigger("sendWeeklyReportEmail")
+  ScriptApp.newTrigger("maybeSendWeeklyReportEmail")
     .timeBased()
-    .onWeekDay(ScriptApp.WeekDay.MONDAY)
-    .atHour(8)
-    .nearMinute(0)
+    .everyMinutes(15)
     .create();
-  const tz = Session.getScriptTimeZone();
-  if (tz !== "Europe/Berlin") {
-    Logger.log(
-      `Achtung: Projekt-Zeitzone ist "${tz}", nicht "Europe/Berlin" - der Trigger feuert ` +
-      `um 8 Uhr IN DIESER ZEITZONE, nicht zwingend 8 Uhr deutscher Zeit. Falls das nicht ` +
-      `passt: Projekteinstellungen (Zahnrad) > Allgemein > Zeitzone auf "(GMT+01:00) ` +
-      `Mitteleuropäische Zeit - Berlin" stellen und diese Funktion erneut ausfuehren.`
-    );
+  // Aktuelle Ablesezeit als Startmarke setzen, damit beim Einrichten NICHT sofort
+  // eine Mail verschickt wird (das waere ja kein echter Rollover), sondern erst
+  // beim naechsten tatsaechlichen woechentlichen Wechsel.
+  const status = readStatus(SpreadsheetApp.getActiveSpreadsheet());
+  if (status.readoutTimeWeekly) {
+    PropertiesService.getScriptProperties().setProperty("LAST_EMAILED_READOUT_TIME", status.readoutTimeWeekly);
   }
-  Logger.log("Woechentlicher Report-Trigger eingerichtet: montags gegen 8 Uhr.");
+  Logger.log("Rollover-Erkennungs-Trigger eingerichtet: prueft alle 15 Minuten, verschickt sofort bei neuem woechentlichem Rollover.");
 }
 
 // ============================================================================
