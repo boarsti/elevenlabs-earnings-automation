@@ -9,6 +9,13 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
+- **Branchennews live aktiviert + rückwirkender Backfill**: der tägliche RSS-
+  Trigger lief erstmals (16 aktuelle Artikel gesammelt). Da RSS-Feeds kein
+  Archiv für 2025 haben, zusätzlich 9 von Hand recherchierte, quellenbelegte
+  historische Ereignisse (ElevenLabs-Produktlaunches, Series-D-Finanzierung,
+  OpenAI/Weights.gg-Übernahme, BIPA-Sammelklagen) ergänzt - zum manuellen
+  Abgleich, ob sich Branchenereignisse im eigenen Kurvenverlauf
+  wiederfinden. ([92078d7](../../commit/92078d7))
 - **Echte Zeit-Achse in Woche-Ansicht**: die Datenpunkte im KW34-Linienchart
   saßen bisher visuell auf 0:00 statt an der tatsächlichen Ablesezeit
   (z.B. 11:59), was den Anschein erweckte, das Update fände um Mitternacht
