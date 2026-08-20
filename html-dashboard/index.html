@@ -145,6 +145,7 @@
       <div class="card p-3 text-center">
         <p class="text-xs muted mb-0.5 font-medium">Ø pro Tag (diese Woche)</p>
         <p id="avgDaily" class="text-3xl font-display font-black font-num">0,00 $</p>
+        <p id="avgDailyProjection" class="text-xs font-num mt-0.5">&nbsp;</p>
         <p id="avgDailyPrev" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="avgDailyBasis" class="text-xs muted font-num mt-0.5">&nbsp;</p>
       </div>
@@ -879,13 +880,28 @@ function render(data) {
   document.getElementById("bestWeekRecord").textContent = bestWeek
     ? `Rekord Woche: ${fmtEur(bestWeek.eur)} (${fmtDateTime(bestWeek.weekStart).slice(0, 5)})`
     : " ";
+  // computeWeekProjection() liefert den gesamten hochgerechneten Wochenwert (Ist +
+  // Restbetrag), nicht nur den Restbetrag - das ist bereits der "aktuelle Gesamt-
+  // Dollar-Wert", nach dem gefragt wurde (Nutzer-Feedback 20.08.2026: "wo schreiben
+  // wir den hin?") - jetzt zusaetzlich zur EUR-Naeherung auch in $ sichtbar, direkt
+  // in derselben Zeile.
   const projection = computeWeekProjection(data);
   const weekProjectionEl = document.getElementById("weekProjection");
-  // In EUR statt USD zeigen, zum aktuellsten Kurs umgerechnet (Nutzer-Feedback
-  // 20.08.2026) - konsistent mit "bis jetzt ca." direkt darueber.
   const projectionEur = projection !== null && data.fxRateUsdEur ? projection * data.fxRateUsdEur : null;
-  weekProjectionEl.textContent = projectionEur !== null ? `Prognose bis Wochenende: ~${fmtEur(projectionEur)}` : " ";
-  weekProjectionEl.style.color = projectionEur !== null ? "#3355FF" : "";
+  weekProjectionEl.textContent = projection !== null
+    ? `Prognose bis Wochenende: ~${fmtUsd(projection)}${projectionEur !== null ? ` (~${fmtEur(projectionEur)})` : ""}`
+    : " ";
+  weekProjectionEl.style.color = projection !== null ? "#3355FF" : "";
+
+  // Prognostizierter Tagesschnitt ueber die GANZE Woche (statt nur ueber die bisher
+  // vergangenen Tage, siehe "avgDailyBasis" gleich darunter) - Nutzer-Feedback
+  // 20.08.2026: "in Feld3 oben koennte eine Prognose unterhalb der grossen Zahl
+  // sichtbar sein". Nutzt denselben Wochenprojektionswert wie Feld2.
+  const avgDailyProjectionEl = document.getElementById("avgDailyProjection");
+  avgDailyProjectionEl.textContent = projection !== null
+    ? `Prognose Ø/Tag (ganze Woche): ~${fmtUsd(projection / 7)}`
+    : " ";
+  avgDailyProjectionEl.style.color = projection !== null ? "#3355FF" : "";
 
   // Sparkline + Trend-Pfeil (letzte 8 Wochen) + Muster-/Notiz-Popover
   renderSparkline(weekly);
@@ -1236,10 +1252,29 @@ function buildWeeklyBars(data, offset = 0) {
   if (!weekKeys.length) return null;
   const labels = weekKeys.map((wk) => `KW${isoWeekNumber(new Date(wk + "T00:00:00Z"))}`);
   const values = weekKeys.map((wk) => byWeekTotal[wk]);
+
+  // Prognose fuer die laufende (noch nicht abgeschlossene) Woche als transparenter
+  // Balken-Aufsatz, analog zur Jahresansicht (Nutzer-Feedback 20.08.2026: "im
+  // rechten Balken fehlt noch der Prognose-Wert ... gerne wieder transparent oder
+  // dunkler"). Nur beim aktuellen 12-Wochen-Fenster (offset 0) und nur fuer die
+  // letzte (laufende) Woche - in zurueckgeblaetterten Fenstern sind alle gezeigten
+  // Wochen bereits abgeschlossen, dort ergibt eine Prognose keinen Sinn.
+  let projectionRemainder = null;
+  if (offset === 0) {
+    const projection = computeWeekProjection(data);
+    if (projection !== null) {
+      const lastIdx = weekKeys.length - 1;
+      projectionRemainder = weekKeys.map((wk, i) =>
+        i === lastIdx ? Math.max(0, projection - (byWeekTotal[wk] || 0)) : null
+      );
+    }
+  }
+
   return {
     title: "Wochenerlöse (letzte 12 Wochen)",
     labels,
     values,
+    projectionRemainder,
     unit: "$",
     readoutDayIndex: null,
     readoutLabel: "",
