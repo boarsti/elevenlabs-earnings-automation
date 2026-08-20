@@ -33,9 +33,11 @@ struct HistoryView: View {
         }
     }
 
+    @State private var selectedHint: String?
+
     private var series: CompareSeries? {
         switch range {
-        case .daily: return buildDayCompare(intraday: data.history.intraday, readoutTimeWeeklyIso: data.readoutTimeWeekly)
+        case .daily: return buildDayCompare(intraday: data.history.intraday, readoutTimeWeeklyIso: data.readoutTimeWeekly, daily: data.history.daily)
         case .weekly: return buildWeekCompare(daily: data.history.daily)
         case .monthly: return buildMonthCompare(daily: data.history.daily)
         case .yearly: return buildYearCompare(monthly: data.history.monthly)
@@ -67,8 +69,19 @@ struct HistoryView: View {
                     HStack(spacing: 16) {
                         legendDot(color: Brand.amber, label: s.thisLabel)
                         legendDot(color: Brand.blue, label: s.lastLabel)
+                        if let lastYearLabel = s.lastYearLabel {
+                            legendDot(color: Brand.grayLine, label: lastYearLabel)
+                        }
                     }
                     .font(.caption2)
+                }
+
+                if range == .total, let selectedHint {
+                    Text(selectedHint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(10)
+                        .background(Brand.ink2, in: RoundedRectangle(cornerRadius: 10))
                 }
 
                 chart
@@ -95,6 +108,13 @@ struct HistoryView: View {
                         .lineStyle(StrokeStyle(lineWidth: 2.5))
                         .interpolationMethod(.catmullRom)
                 }
+                // Saisonale Hinweise im "Gesamt"-Chart: markante Wochen als groesserer,
+                // blauer Punkt mit weissem Rand hervorgehoben (tippen zeigt die Erklaerung).
+                if range == .total, p.seasonalHint != nil, let v = p.thisValue {
+                    PointMark(x: .value("x", p.label), y: .value("Wert", v))
+                        .foregroundStyle(Brand.blue)
+                        .symbolSize(80)
+                }
             }
             if range != .total {
                 ForEach(points) { p in
@@ -102,6 +122,16 @@ struct HistoryView: View {
                         LineMark(x: .value("x", p.label), y: .value("Vorperiode", v))
                             .foregroundStyle(Brand.blue)
                             .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                            .interpolationMethod(.catmullRom)
+                    }
+                }
+                // Duenne, gepunktete Vorjahres-Vergleichslinie (echter Verlauf bei
+                // Woche/Monat, flache Referenzlinie beim damaligen Tages-Endwert bei Tag).
+                ForEach(points) { p in
+                    if let v = p.lastYearValue {
+                        LineMark(x: .value("x", p.label), y: .value("Vorjahr", v))
+                            .foregroundStyle(Brand.grayLine)
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
                             .interpolationMethod(.catmullRom)
                     }
                 }
@@ -117,6 +147,22 @@ struct HistoryView: View {
             AxisMarks { _ in
                 AxisGridLine().foregroundStyle(Color.white.opacity(0.15))
                 AxisValueLabel().foregroundStyle(Color.white.opacity(0.6))
+            }
+        }
+        .chartOverlay { proxy in
+            if range == .total {
+                GeometryReader { geo in
+                    Rectangle().fill(.clear).contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { value in
+                                    let origin = geo[proxy.plotAreaFrame].origin
+                                    let x = value.location.x - origin.x
+                                    guard let label: String = proxy.value(atX: x) else { return }
+                                    selectedHint = points.first(where: { $0.label == label })?.seasonalHint
+                                }
+                        )
+                }
             }
         }
     }

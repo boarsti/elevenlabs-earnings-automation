@@ -20,6 +20,7 @@ struct EarningsData: Codable {
     let thisMonthEur: Double
     let lastMonthEur: Double?
     let currentPeriodUsd: Double
+    let weekStartBalanceUsd: Double?
     let currentPeriodCurrency: String
     let lastUpdated: String
     let stale: Bool
@@ -36,6 +37,7 @@ struct EarningsData: Codable {
     struct DailyPoint: Codable, Identifiable {
         let date: String
         let usd: Double
+        let tagesumsatzUsd: Double?
         var id: String { date }
     }
 
@@ -84,6 +86,7 @@ struct EarningsData: Codable {
         thisMonthEur: 0,
         lastMonthEur: nil,
         currentPeriodUsd: 0,
+        weekStartBalanceUsd: nil,
         currentPeriodCurrency: "USD",
         lastUpdated: "",
         stale: true,

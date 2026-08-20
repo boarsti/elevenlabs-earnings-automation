@@ -9,12 +9,15 @@ struct ComparePoint: Identifiable {
     let label: String
     let thisValue: Double?
     let lastValue: Double?
+    var lastYearValue: Double? = nil
+    var seasonalHint: String? = nil
 }
 
 struct CompareSeries {
     let points: [ComparePoint]
     let thisLabel: String
     let lastLabel: String
+    var lastYearLabel: String? = nil
 }
 
 enum ChartRange: String, CaseIterable, Identifiable {
@@ -24,7 +27,7 @@ enum ChartRange: String, CaseIterable, Identifiable {
 
 /// "Tag": 24h-Fenster ab der woechentlichen Ablesezeit (nicht Mitternacht) - siehe
 /// Nutzer-Feedback 18.08.2026 ("heute ab 11:59 bis morgen 11:58 sind 24h").
-func buildDayCompare(intraday: [EarningsData.IntradayPoint], readoutTimeWeeklyIso: String) -> CompareSeries? {
+func buildDayCompare(intraday: [EarningsData.IntradayPoint], readoutTimeWeeklyIso: String, daily: [EarningsData.DailyPoint] = []) -> CompareSeries? {
     guard let anchor = parseIso(readoutTimeWeeklyIso) else { return nil }
     let dayMs: TimeInterval = 24 * 60 * 60
     let now = Date()
@@ -66,10 +69,33 @@ func buildDayCompare(intraday: [EarningsData.IntradayPoint], readoutTimeWeeklyIs
     let hasLast = !lastWindow.isEmpty
 
     let labels = (0..<slotCount).map { i in timeFmt.string(from: windowStart.addingTimeInterval(Double(i) * slotSec)) }
-    let points = (0..<slotCount).map { i in
-        ComparePoint(id: i, label: labels[i], thisValue: thisValues[i], lastValue: hasLast ? lastValues[i] : nil)
+
+    // Vorjahres-Referenzpunkt: echte Stundenwerte von vor einem Jahr existieren nicht
+    // (Intraday-Erfassung startete erst 18.08.2026) - stattdessen der damalige
+    // Tages-ENDwert als flache Referenzlinie.
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = berlinTZ
+    let windowDayComps = cal.dateComponents([.year, .month, .day], from: windowStart)
+    var lastYearRefValue: Double?
+    var lastYearLabel: String?
+    if let windowDay = cal.date(from: windowDayComps), let lastYearDate = cal.date(byAdding: .day, value: -364, to: windowDay) {
+        let outFmt = DateFormatter()
+        outFmt.dateFormat = "yyyy-MM-dd"
+        outFmt.timeZone = TimeZone(identifier: "UTC")
+        let lastYearIso = outFmt.string(from: lastYearDate)
+        if let entry = daily.first(where: { $0.date == lastYearIso }) {
+            lastYearRefValue = entry.tagesumsatzUsd
+            let labelFmt = DateFormatter()
+            labelFmt.dateFormat = "dd.MM."
+            labelFmt.timeZone = TimeZone(identifier: "UTC")
+            lastYearLabel = "Vorjahr (Tagesumsatz \(labelFmt.string(from: lastYearDate)))"
+        }
     }
-    return CompareSeries(points: points, thisLabel: "Heute (ab Ablesezeit)", lastLabel: "Vortag (gleicher Zeitraum)")
+
+    let points = (0..<slotCount).map { i in
+        ComparePoint(id: i, label: labels[i], thisValue: thisValues[i], lastValue: hasLast ? lastValues[i] : nil, lastYearValue: lastYearRefValue)
+    }
+    return CompareSeries(points: points, thisLabel: "Heute (ab Ablesezeit)", lastLabel: "Vortag (gleicher Zeitraum)", lastYearLabel: lastYearRefValue != nil ? lastYearLabel : nil)
 }
 
 /// Montag-verankerter ISO-Wochenschluessel.
@@ -105,6 +131,13 @@ func buildWeekCompare(daily: [EarningsData.DailyPoint]) -> CompareSeries? {
     var cal = Calendar(identifier: .gregorian)
     cal.timeZone = TimeZone(identifier: "UTC")!
 
+    // Vorjahr: die Woche exakt 364 Tage (52 Wochen) vor dieser Woche - gleiche
+    // Wochentag-Ausrichtung (Montag), damit die Punkte exakt vergleichbar sind.
+    let lastYearMonday = cal.date(byAdding: .day, value: -364, to: mondayDate)
+    let lastYearKey = lastYearMonday.map { fmt.string(from: $0) }
+    let lastYearWeek = lastYearKey.flatMap { byWeek[$0] }
+    let lastYearWeekNum = lastYearMonday.map { isoWeekNumber($0) }
+
     let points = (0..<7).map { i -> ComparePoint in
         let d = cal.date(byAdding: .day, value: i, to: mondayDate) ?? mondayDate
         let dayNum = cal.component(.day, from: d)
@@ -114,10 +147,14 @@ func buildWeekCompare(daily: [EarningsData.DailyPoint]) -> CompareSeries? {
             id: i,
             label: label,
             thisValue: i < thisWeek.count ? thisWeek[i].usd : nil,
-            lastValue: i < lastWeek.count ? lastWeek[i].usd : nil
+            lastValue: i < lastWeek.count ? lastWeek[i].usd : nil,
+            lastYearValue: lastYearWeek.flatMap { i < $0.count ? $0[i].usd : nil }
         )
     }
-    return CompareSeries(points: points, thisLabel: "Diese Woche", lastLabel: "Vorwoche")
+    return CompareSeries(
+        points: points, thisLabel: "Diese Woche", lastLabel: "Vorwoche",
+        lastYearLabel: lastYearWeek != nil ? "Vorjahr (KW\(lastYearWeekNum ?? 0))" : nil
+    )
 }
 
 func buildMonthCompare(daily: [EarningsData.DailyPoint]) -> CompareSeries? {
@@ -141,6 +178,13 @@ func buildMonthCompare(daily: [EarningsData.DailyPoint]) -> CompareSeries? {
     var cal = Calendar(identifier: .gregorian)
     cal.timeZone = TimeZone(identifier: "UTC")!
 
+    // Vorjahr: derselbe Kalendermonat im Vorjahr.
+    let monthKeyParts = thisMonthKey.split(separator: "-")
+    let lastYearMonthKey = monthKeyParts.count == 2 ? "\(Int(monthKeyParts[0])! - 1)-\(monthKeyParts[1])" : nil
+    let lastYearMonth = lastYearMonthKey.flatMap { byMonth[$0] }
+    let monthNamesShort = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
+    let lastYearMonthLabel = monthKeyParts.count == 2 ? monthNamesShort[(Int(monthKeyParts[1]) ?? 1) - 1] : ""
+
     let points = (0..<maxLen).map { i -> ComparePoint in
         let d = cal.date(byAdding: .day, value: i, to: firstOfMonth) ?? firstOfMonth
         let weekday = cal.component(.weekday, from: d) - 1 // 0=So
@@ -149,10 +193,14 @@ func buildMonthCompare(daily: [EarningsData.DailyPoint]) -> CompareSeries? {
             id: i,
             label: label,
             thisValue: i < thisMonth.count ? thisMonth[i].usd : nil,
-            lastValue: i < lastMonth.count ? lastMonth[i].usd : nil
+            lastValue: i < lastMonth.count ? lastMonth[i].usd : nil,
+            lastYearValue: lastYearMonth.flatMap { i < $0.count ? $0[i].usd : nil }
         )
     }
-    return CompareSeries(points: points, thisLabel: "Dieser Monat", lastLabel: "Vormonat")
+    return CompareSeries(
+        points: points, thisLabel: "Dieser Monat", lastLabel: "Vormonat",
+        lastYearLabel: lastYearMonth != nil ? "Vorjahr (\(lastYearMonthLabel))" : nil
+    )
 }
 
 func buildYearCompare(monthly: [EarningsData.MonthlyPoint]) -> CompareSeries? {
@@ -183,9 +231,10 @@ func buildYearCompare(monthly: [EarningsData.MonthlyPoint]) -> CompareSeries? {
 /// "Gesamt": voller Verlauf seit Aufzeichnungsbeginn, ohne Vergleichslinie. Monatsmarken
 /// ("04.2025") statt Einzeldaten.
 func totalSeries(weekly: [EarningsData.WeeklyPoint]) -> [ComparePoint] {
-    weekly.enumerated().map { i, w in
+    let hints = computeSeasonalDips(weekly)
+    return weekly.enumerated().map { i, w in
         let iso = w.weekStart
         let label = iso.count >= 7 ? "\(iso.prefix(7).suffix(2)).\(iso.prefix(4))" : ""
-        return ComparePoint(id: i, label: label, thisValue: w.eur, lastValue: nil)
+        return ComparePoint(id: i, label: label, thisValue: w.eur, lastValue: nil, seasonalHint: hints[i])
     }
 }

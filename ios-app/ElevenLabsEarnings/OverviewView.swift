@@ -6,6 +6,9 @@ import SwiftUI
 /// Tabelle).
 struct OverviewView: View {
     let data: EarningsData
+    @State private var showInsights = false
+
+    private var records: Records { computeRecords(data) }
 
     var body: some View {
         ScrollView {
@@ -18,14 +21,36 @@ struct OverviewView: View {
                         .padding(.horizontal, 4)
                 }
 
+                sparklineHeader
+
                 heroCard
 
                 HStack(spacing: 12) {
-                    compactCard(title: "Diese Woche", value: fmtUsd(data.thisWeekUsdNet)) {
-                        CompareLine(label: "Vorwoche", value: data.lastWeekUsdSameOffset.map(fmtUsd))
+                    compactCard(title: "Diese Woche", value: fmtUsd(data.thisWeekUsdNet), border: trendColor(data.thisWeekVsLastWeekPct)) {
+                        CompareLine(
+                            label: "Vorwoche", value: data.lastWeekUsdSameOffset.map(fmtUsd),
+                            color: trendColorOrSecondary(data.lastWeekUsdSameOffset.map { data.thisWeekUsdNet - $0 })
+                        )
+                        if data.fxRateUsdEur > 0 {
+                            Text("bis jetzt ca. \(fmtEur(data.thisWeekUsdNet * data.fxRateUsdEur))")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        if let bestWeek = records.bestWeek {
+                            Text("Rekord Woche: \(fmtEur(bestWeek.eur)) (\(formatReadoutDateTime(bestWeek.weekStart).prefix(5)))")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        if let projection = computeWeekProjection(data) {
+                            Text("Prognose: ~\(fmtUsd(projection))")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
                     }
-                    compactCard(title: "Ø pro Tag", value: fmtUsd(data.avgDailyUsd)) {
-                        CompareLine(label: "Vorwoche", value: data.lastWeekAvgDailyUsd.map(fmtUsd))
+                    compactCard(title: "Ø pro Tag", value: fmtUsd(data.avgDailyUsd), border: nil) {
+                        CompareLine(
+                            label: "Vorwoche", value: data.lastWeekAvgDailyUsd.map(fmtUsd),
+                            color: trendColorOrSecondary(
+                                (data.avgDailyUsd != nil && data.lastWeekAvgDailyUsd != nil) ? data.avgDailyUsd! - data.lastWeekAvgDailyUsd! : nil
+                            )
+                        )
                     }
                 }
 
@@ -36,7 +61,8 @@ struct OverviewView: View {
                         value: fmtEur(data.thisWeekEur),
                         pill: data.thisWeekVsLastWeekPct,
                         compareLabel: "Vorwoche",
-                        compareValue: data.lastWeekEurDirect.map(fmtEur)
+                        compareValue: data.lastWeekEurDirect.map(fmtEur),
+                        trend: data.lastWeekEurDirect.map { data.thisWeekEur - $0 }
                     )
                     Divider().overlay(Color.white.opacity(0.08))
                     euroRow(
@@ -45,7 +71,8 @@ struct OverviewView: View {
                         value: fmtEur(data.thisMonthEur),
                         pill: nil,
                         compareLabel: "Vormonat",
-                        compareValue: data.lastMonthEur.map(fmtEur)
+                        compareValue: data.lastMonthEur.map(fmtEur),
+                        trend: data.lastMonthEur.map { data.thisMonthEur - $0 }
                     )
                     Divider().overlay(Color.white.opacity(0.08))
                     euroRow(
@@ -54,7 +81,8 @@ struct OverviewView: View {
                         value: fmtEur(data.thisYearEur),
                         pill: nil,
                         compareLabel: "Vorjahr (bis hierhin)",
-                        compareValue: data.lastYearEurSamePeriod.map(fmtEur)
+                        compareValue: data.lastYearEurSamePeriod.map(fmtEur),
+                        trend: data.lastYearEurSamePeriod.map { data.thisYearEur - $0 }
                     )
                 }
                 .padding(16)
@@ -69,6 +97,31 @@ struct OverviewView: View {
             .padding()
         }
         .background(Brand.ink.ignoresSafeArea())
+        .sheet(isPresented: $showInsights) { InsightsSheet(data: data) }
+    }
+
+    private func trendColorOrSecondary(_ value: Double?) -> Color {
+        trendColor(value) ?? .secondary
+    }
+
+    @ViewBuilder
+    private var sparklineHeader: some View {
+        if let info = computeSparkline(data.history.weekly) {
+            Button {
+                showInsights = true
+            } label: {
+                HStack(spacing: 6) {
+                    Sparkline(values: info.values, up: info.up)
+                        .frame(width: 60, height: 20)
+                    Text(info.pctLabel)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(info.up ? Brand.success : Brand.amberDeep)
+                    Image(systemName: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 
     private var heroCard: some View {
@@ -80,6 +133,16 @@ struct OverviewView: View {
                 .font(.system(size: 48, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
                 .contentTransition(.numericText())
+            if let bestDay = records.bestDay, let t = bestDay.tagesumsatzUsd {
+                Text("Rekord Tag: \(fmtUsd(t)) (\(formatReadoutDateTime(bestDay.date).prefix(5)))")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            if let dvly = computeDayVsLastYear(data) {
+                Text("\(dvly.pct >= 0 ? "▲" : "▼") \(String(format: "%.0f", abs(dvly.pct)))% ggü. Vorjahr (\(dvly.dateLabel))")
+                    .font(.caption2)
+                    .foregroundStyle(trendColorOrSecondary(dvly.pct))
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
@@ -87,7 +150,7 @@ struct OverviewView: View {
     }
 
     @ViewBuilder
-    private func compactCard(title: String, value: String, @ViewBuilder compare: () -> some View) -> some View {
+    private func compactCard(title: String, value: String, border: Color?, @ViewBuilder compare: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(value)
@@ -98,9 +161,14 @@ struct OverviewView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(Brand.ink2, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(alignment: .leading) {
+            if let border {
+                Rectangle().fill(border).frame(width: 3)
+            }
+        }
     }
 
-    private func euroRow(icon: String, title: String, value: String, pill: Double?, compareLabel: String, compareValue: String?) -> some View {
+    private func euroRow(icon: String, title: String, value: String, pill: Double?, compareLabel: String, compareValue: String?, trend: Double?) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon)
                 .foregroundStyle(Brand.amber)
@@ -111,10 +179,16 @@ struct OverviewView: View {
                     Text(value).font(.headline).foregroundStyle(.white)
                     DeltaPill(percent: pill)
                 }
-                CompareLine(label: compareLabel, value: compareValue)
+                CompareLine(label: compareLabel, value: compareValue, color: trendColorOrSecondary(trend))
             }
             Spacer()
         }
+        .overlay(alignment: .leading) {
+            if let color = trendColor(trend) {
+                Rectangle().fill(color).frame(width: 3)
+            }
+        }
+        .padding(.leading, 4)
     }
 }
 

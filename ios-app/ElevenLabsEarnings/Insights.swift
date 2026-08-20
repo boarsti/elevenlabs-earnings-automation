@@ -1,0 +1,378 @@
+import Foundation
+import SwiftUI
+
+/// Portiert 1:1 die "Insights"-Logik aus html-dashboard/index.html (Rekorde, Prognose,
+/// Muster-Erkennung, Trend-Farbcodierung), damit App und HTML-Dashboard exakt dieselben
+/// Werte und Hinweise zeigen.
+
+// MARK: - Trend-Farbcodierung
+
+/// Konsequentes Farbschema "heiss/kalt": Orange = Anstieg, Blau = Rueckgang - identisch
+/// zum HTML-Dashboard (TREND_UP_COLOR / TREND_DOWN_COLOR).
+func trendColor(_ value: Double?) -> Color? {
+    guard let value else { return nil }
+    return value >= 0 ? Brand.amber : Brand.blue
+}
+
+// MARK: - ISO-Kalenderwoche
+
+let berlinTZ = TimeZone(identifier: "Europe/Berlin")!
+
+func isoWeekNumber(_ date: Date) -> Int {
+    var cal = Calendar(identifier: .iso8601)
+    cal.timeZone = berlinTZ
+    return cal.component(.weekOfYear, from: date)
+}
+
+/// ISO-Wochenschluessel ("2025-W34") inkl. korrektem ISO-Wochenjahr (kann an
+/// Jahresgrenzen vom Kalenderjahr abweichen) - fuer den exakten "gleiche KW,
+/// Vorjahr"-Vergleich in der Auszahlungsliste.
+func isoWeekYearKey(_ date: Date) -> String {
+    var cal = Calendar(identifier: .iso8601)
+    cal.timeZone = berlinTZ
+    let year = cal.component(.yearForWeekOfYear, from: date)
+    let week = cal.component(.weekOfYear, from: date)
+    return "\(year)-W\(String(format: "%02d", week))"
+}
+
+// MARK: - Rekorde
+
+struct Records {
+    let bestDay: EarningsData.DailyPoint?
+    let bestWeek: EarningsData.WeeklyPoint?
+}
+
+/// "Bestwert"-Rekorde ueber die volle Historie.
+func computeRecords(_ data: EarningsData) -> Records {
+    var bestDay: EarningsData.DailyPoint?
+    for d in data.history.daily {
+        guard let t = d.tagesumsatzUsd else { continue }
+        if bestDay == nil || t > (bestDay?.tagesumsatzUsd ?? -.infinity) { bestDay = d }
+    }
+    var bestWeek: EarningsData.WeeklyPoint?
+    for w in data.history.weekly {
+        if bestWeek == nil || w.eur > (bestWeek?.eur ?? -.infinity) { bestWeek = w }
+    }
+    return Records(bestDay: bestDay, bestWeek: bestWeek)
+}
+
+// MARK: - Wochentag-Durchschnitt + Prognose
+
+private func parseUtcDay(_ dateStr: String) -> Date? {
+    let fmt = DateFormatter()
+    fmt.dateFormat = "yyyy-MM-dd"
+    fmt.timeZone = TimeZone(identifier: "UTC")
+    return fmt.date(from: dateStr)
+}
+
+/// Durchschnitt TagesumsatzUSD je Wochentag (1=So...7=Sa, Calendar-Konvention) -
+/// gemeinsam genutzt vom Wochentag-Muster-Hinweis und der Prognose.
+func computeWeekdayAverages(_ daily: [EarningsData.DailyPoint]) -> (avgs: [Int: Double], total: Int) {
+    var sums = [Int: Double]()
+    var counts = [Int: Int]()
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC")!
+    var total = 0
+    for d in daily {
+        guard let t = d.tagesumsatzUsd, let date = parseUtcDay(d.date) else { continue }
+        let wd = cal.component(.weekday, from: date)
+        sums[wd, default: 0] += t
+        counts[wd, default: 0] += 1
+        total += 1
+    }
+    var avgs = [Int: Double]()
+    for (wd, sum) in sums {
+        avgs[wd] = sum / Double(counts[wd] ?? 1)
+    }
+    return (avgs, total)
+}
+
+private func berlinWeekday(_ date: Date) -> Int {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = berlinTZ
+    return cal.component(.weekday, from: date)
+}
+
+/// Prognose bis Wochenende: wochentag-bewusst statt pauschalem Tagesschnitt (z.B. wenn
+/// Wochenenden bekanntlich schwaecher sind). Faellt auf den einfachen Tagesschnitt
+/// zurueck, wenn fuer einen Wochentag noch keine eigene Historie vorliegt.
+func computeWeekProjection(_ data: EarningsData) -> Double? {
+    guard let readout = parseIso(data.readoutTimeWeekly) else { return nil }
+    let dayMs: TimeInterval = 24 * 60 * 60
+    let weekEnd = readout.addingTimeInterval(7 * dayMs)
+    let daysRemaining = weekEnd.timeIntervalSince(Date()) / dayMs
+    guard daysRemaining > 0 else { return nil }
+
+    let (avgs, _) = computeWeekdayAverages(data.history.daily)
+    let fallback = data.avgDailyUsd ?? 0
+
+    var sumEstimate = 0.0
+    let fullDays = Int(daysRemaining)
+    let fraction = daysRemaining - Double(fullDays)
+    let now = Date()
+    for i in 0..<fullDays {
+        let wd = berlinWeekday(now.addingTimeInterval(Double(i + 1) * dayMs))
+        sumEstimate += avgs[wd] ?? fallback
+    }
+    if fraction > 0 {
+        let wd = berlinWeekday(now.addingTimeInterval(Double(fullDays + 1) * dayMs))
+        sumEstimate += (avgs[wd] ?? fallback) * fraction
+    }
+    return data.thisWeekUsdNet + sumEstimate
+}
+
+// MARK: - "Seit gestern" vs. Vorjahr
+
+struct DayVsLastYear {
+    let pct: Double
+    let dateLabel: String
+}
+
+/// Vergleich des aktuellen 24h-Fensters ("Seit gestern") mit dem Tagesumsatz vom exakt
+/// gleichen Kalendertag im Vorjahr.
+func computeDayVsLastYear(_ data: EarningsData) -> DayVsLastYear? {
+    guard !data.history.daily.isEmpty else { return nil }
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = berlinTZ
+    let todayComps = cal.dateComponents([.year, .month, .day], from: Date())
+    guard let todayBerlin = cal.date(from: todayComps),
+          let lastYearDate = cal.date(byAdding: .day, value: -364, to: todayBerlin) else { return nil }
+    let outFmt = DateFormatter()
+    outFmt.dateFormat = "yyyy-MM-dd"
+    outFmt.timeZone = TimeZone(identifier: "UTC")
+    let lastYearIso = outFmt.string(from: lastYearDate)
+    guard let entry = data.history.daily.first(where: { $0.date == lastYearIso }),
+          let t = entry.tagesumsatzUsd, t != 0 else { return nil }
+    let pct = ((data.sinceYesterdayUsd - t) / t) * 100
+    let labelFmt = DateFormatter()
+    labelFmt.dateFormat = "dd.MM."
+    labelFmt.timeZone = TimeZone(identifier: "UTC")
+    return DayVsLastYear(pct: pct, dateLabel: labelFmt.string(from: lastYearDate))
+}
+
+// MARK: - Muster-Erkennung (rein statistisch aus der eigenen Historie)
+
+func detectSeasonalPattern(_ data: EarningsData) -> String? {
+    let monthly = data.history.monthly
+    guard monthly.count >= 13 else { return nil }
+    let now = Date()
+    var cal = Calendar(identifier: .gregorian)
+    let month = cal.component(.month, from: now)
+    let year = cal.component(.year, from: now)
+    let lastYearKey = "\(year - 1)-\(String(format: "%02d", month))"
+    guard let lastYearEntry = monthly.first(where: { $0.month == lastYearKey }) else { return nil }
+    let avgAll = monthly.reduce(0.0) { $0 + $1.eur } / Double(monthly.count)
+    guard avgAll != 0 else { return nil }
+    let dev = ((lastYearEntry.eur - avgAll) / avgAll) * 100
+    guard abs(dev) >= 12 else { return nil }
+    let monthNames = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"]
+    let monthName = monthNames[month - 1]
+    if dev < 0 {
+        return "📉 Saisonal: \(monthName) lag im Vorjahr \(String(format: "%.0f", abs(dev)))% unter dem Durchschnitt — passt zu einem wiederkehrenden Muster (z.B. weniger Nutzung in dieser Jahreszeit)."
+    } else {
+        return "📈 Saisonal: \(monthName) lag im Vorjahr \(String(format: "%.0f", dev))% über dem Durchschnitt — dieser Monat ist historisch eher stark."
+    }
+}
+
+func detectWeekdayPattern(_ data: EarningsData) -> String? {
+    let (avgs, total) = computeWeekdayAverages(data.history.daily)
+    guard total >= 21 else { return nil }
+    let validAvgs = Array(avgs.values)
+    guard !validAvgs.isEmpty else { return nil }
+    let overallAvg = validAvgs.reduce(0, +) / Double(validAvgs.count)
+    let todayWd = berlinWeekday(Date())
+    guard let todayAvg = avgs[todayWd], overallAvg != 0 else { return nil }
+    let dev = ((todayAvg - overallAvg) / overallAvg) * 100
+    guard abs(dev) >= 12 else { return nil }
+    let dayNames = ["Sonntage", "Montage", "Dienstage", "Mittwoche", "Donnerstage", "Freitage", "Samstage"]
+    let name = dayNames[todayWd - 1]
+    if dev < 0 {
+        return "📅 Wochentag-Muster: \(name) liegen im Schnitt \(String(format: "%.0f", abs(dev)))% unter dem Wochendurchschnitt."
+    } else {
+        return "📅 Wochentag-Muster: \(name) liegen im Schnitt \(String(format: "%.0f", dev))% über dem Wochendurchschnitt."
+    }
+}
+
+func detectTrendDeviation(_ data: EarningsData) -> String? {
+    let weekly = data.history.weekly
+    guard weekly.count >= 6 else { return nil }
+    let current = weekly[weekly.count - 1]
+    let baselineEnd = weekly.count - 1
+    let baselineStart = max(0, baselineEnd - 8)
+    let baseline = Array(weekly[baselineStart..<baselineEnd])
+    guard baseline.count >= 4 else { return nil }
+    let vals = baseline.map { $0.eur }
+    let mean = vals.reduce(0, +) / Double(vals.count)
+    let variance = vals.reduce(0.0) { $0 + pow($1 - mean, 2) } / Double(vals.count)
+    let std = sqrt(variance)
+    guard std != 0 else { return nil }
+    let z = (current.eur - mean) / std
+    guard abs(z) >= 1.3 else { return nil }
+    if z > 0 {
+        return "✨ Chance: Diese Woche liegt deutlich über dem üblichen Schwankungsbereich der letzten Wochen (\(fmtEur(current.eur)) vs. Ø \(fmtEur(mean))) — lohnt sich evtl. anzuschauen, was hier gut lief."
+    } else {
+        return "⚠️ Auffällig: Diese Woche liegt deutlich unter dem üblichen Schwankungsbereich der letzten Wochen (\(fmtEur(current.eur)) vs. Ø \(fmtEur(mean))) — nicht durch das saisonale Muster oben erklärt, könnte einen anderen Grund haben."
+    }
+}
+
+func computeInsightPatterns(_ data: EarningsData) -> [String] {
+    [detectTrendDeviation(data), detectSeasonalPattern(data), detectWeekdayPattern(data)].compactMap { $0 }
+}
+
+// MARK: - Saisonale Hinweise im "Gesamt"-Chart
+
+/// Markiert NUR Wochen, die deutlich (>=20%) unter ihrem gleitenden 6-Wochen-Schnitt
+/// liegen UND bei denen die naechstgelegene Woche im Vorjahr (max. 10 Tage Abstand)
+/// selbst ebenfalls deutlich (>=15%) unter IHREM eigenen 6-Wochen-Schnitt lag - also ein
+/// echtes wiederkehrendes Muster, keine Vermutung.
+func computeSeasonalDips(_ series: [EarningsData.WeeklyPoint]) -> [Int: String] {
+    var hints = [Int: String]()
+    func trailingMean(_ idx: Int) -> Double? {
+        let start = max(0, idx - 6)
+        guard start < idx else { return nil }
+        let window = series[start..<idx]
+        guard !window.isEmpty else { return nil }
+        return window.reduce(0.0) { $0 + $1.eur } / Double(window.count)
+    }
+    guard series.count > 6 else { return hints }
+    for i in 6..<series.count {
+        guard let mean = trailingMean(i), mean != 0 else { continue }
+        let dev = ((series[i].eur - mean) / mean) * 100
+        guard dev <= -20 else { continue }
+        guard let thisDate = parseIso(series[i].weekStart) else { continue }
+        let targetMs = thisDate.timeIntervalSince1970 - 364 * 24 * 60 * 60
+        var closestIdx = -1
+        var closestDiff = Double.infinity
+        for j in 0..<i {
+            guard let d = parseIso(series[j].weekStart) else { continue }
+            let diff = abs(d.timeIntervalSince1970 - targetMs)
+            if diff < closestDiff { closestDiff = diff; closestIdx = j }
+        }
+        guard closestIdx >= 0, closestDiff <= 10 * 24 * 60 * 60 else { continue }
+        guard let closestMean = trailingMean(closestIdx), closestMean != 0 else { continue }
+        let closestDev = ((series[closestIdx].eur - closestMean) / closestMean) * 100
+        guard closestDev <= -15 else { continue }
+        guard let d = parseIso(series[closestIdx].weekStart) else { continue }
+        let labelFmt = DateFormatter()
+        labelFmt.dateFormat = "dd.MM."
+        labelFmt.timeZone = TimeZone(identifier: "UTC")
+        hints[i] = "📉 Saisonal: ähnlicher Rückgang wie im Vorjahr um diese Zeit (\(fmtEur(series[closestIdx].eur)) am \(labelFmt.string(from: d)))"
+    }
+    return hints
+}
+
+// MARK: - Sparkline (letzte 8 Wochen, EUR) + Trend-Pfeil
+
+struct SparklineInfo {
+    let values: [Double]
+    let up: Bool
+    let pctLabel: String
+}
+
+/// Trend ueber Durchschnitt der ersten Haelfte vs. Durchschnitt der zweiten Haelfte des
+/// Fensters - robuster gegen Zufallsschwankungen einzelner Wochen als ein reiner
+/// Randpunkt-Vergleich.
+func computeSparkline(_ weekly: [EarningsData.WeeklyPoint]) -> SparklineInfo? {
+    let points = weekly.suffix(8)
+    guard points.count >= 2 else { return nil }
+    let values = points.map { $0.eur }
+    let mid = values.count / 2
+    let firstHalf = Array(values[0..<mid])
+    let secondHalf = Array(values[mid...])
+    let firstAvg = firstHalf.reduce(0, +) / Double(firstHalf.count)
+    let secondAvg = secondHalf.reduce(0, +) / Double(secondHalf.count)
+    let up = secondAvg >= firstAvg
+    let pct = firstAvg != 0 ? ((secondAvg - firstAvg) / abs(firstAvg)) * 100 : 0
+    return SparklineInfo(values: values, up: up, pctLabel: "\(up ? "▲" : "▼") \(String(format: "%.0f", abs(pct)))% (8 Wo.)")
+}
+
+struct Sparkline: View {
+    let values: [Double]
+    let up: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            let minV = values.min() ?? 0
+            let maxV = values.max() ?? 1
+            let range = max(maxV - minV, 0.0001)
+            Path { path in
+                for (i, v) in values.enumerated() {
+                    let x = values.count > 1 ? geo.size.width * CGFloat(i) / CGFloat(values.count - 1) : 0
+                    let y = geo.size.height * (1 - CGFloat((v - minV) / range))
+                    if i == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+                }
+            }
+            .stroke(up ? Brand.success : Brand.amberDeep, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        }
+    }
+}
+
+// MARK: - Insights-Popover (Muster-Erkennung + Wochennotiz)
+
+struct InsightsSheet: View {
+    let data: EarningsData
+    @Environment(\.dismiss) private var dismiss
+    @State private var noteText: String = ""
+    @State private var editingNote = false
+
+    private var latestWeekIso: String? { data.history.weekly.last?.weekStart }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Wahrscheinliche Muster (statistisch, keine Garantie)") {
+                    let patterns = computeInsightPatterns(data)
+                    if patterns.isEmpty {
+                        Text("Noch keine auffälligen Muster erkannt.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(patterns, id: \.self) { p in
+                            Text(p).font(.subheadline)
+                        }
+                    }
+                }
+                Section("Notiz zur aktuellen Woche") {
+                    if editingNote {
+                        TextField("z.B. bekannter externer Grund", text: $noteText, axis: .vertical)
+                        Button("Speichern") {
+                            if let key = latestWeekIso { setNote(key, text: noteText) }
+                            editingNote = false
+                        }
+                    } else {
+                        Text(noteText.isEmpty ? "— (noch keine Notiz)" : noteText)
+                            .foregroundStyle(noteText.isEmpty ? .secondary : .primary)
+                        Button("Notiz bearbeiten") { editingNote = true }
+                    }
+                }
+            }
+            .navigationTitle("Insights")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
+        }
+        .onAppear { noteText = latestWeekIso.map(getNote) ?? "" }
+    }
+}
+
+// MARK: - Wochennotizen (lokal auf dem Geraet gespeichert)
+
+private let notesKey = "elevenlabsDashboardNotes_v1"
+
+func getNote(_ weekStartIso: String) -> String {
+    let notes = UserDefaults.standard.dictionary(forKey: notesKey) as? [String: String] ?? [:]
+    return notes[weekStartIso] ?? ""
+}
+
+func setNote(_ weekStartIso: String, text: String) {
+    var notes = UserDefaults.standard.dictionary(forKey: notesKey) as? [String: String] ?? [:]
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.isEmpty {
+        notes.removeValue(forKey: weekStartIso)
+    } else {
+        notes[weekStartIso] = trimmed
+    }
+    UserDefaults.standard.set(notes, forKey: notesKey)
+}
