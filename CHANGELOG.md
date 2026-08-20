@@ -9,6 +9,12 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
+- **iOS-App auf heutigen Dashboard-Stand gebracht**: war seit 18.08.2026
+  nicht mehr synchron. Branchennews (neuer Tab in "Auszahlungen", identisch
+  zur Dashboard-Loesung im selben Screen), Balkendiagramm-Zuordnung Tag/
+  Woche/Monat/Jahr korrigiert + neue Wochenerloese-/Monatsumsaetze-/
+  Jahresvergleich-Balken samt Prognose-Aufsatz, Prognose-Zeilen in "Diese
+  Woche" (+$) und "Ø pro Tag". ([76171c0](../../commit/76171c0))
 - **Feinschliff Wochen-Prognose**: Tooltip auf dem Prognose-Aufsatz im
   Balkendiagramm zeigte nur den Restbetrag statt der Gesamtsumme ("Prognose
   gesamt: ~314 $" statt nur "152,24"). Feld3-Prognose wandert ganz nach
