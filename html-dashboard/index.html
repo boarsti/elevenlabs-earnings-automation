@@ -267,6 +267,7 @@ let chart;
 let dailyBarChart;
 let latestData = null;
 let currentSeasonalHints = {}; // dataIndex -> Hinweistext, nur in der "Gesamt"-Ansicht befuellt
+let currentHolidayHints = {}; // dataIndex -> Ferien-Hinweistext, nur in der "Gesamt"-Ansicht befuellt
 let nextTickAt = Date.now() + POLL_INTERVAL_MS;
 
 async function fetchData() {
@@ -457,6 +458,71 @@ function computeSeasonalDips(series) {
     const dateLabel = `${String(d.getUTCDate()).padStart(2, "0")}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.`;
     hints[i] = `📉 Saisonal: ähnlicher Rückgang wie im Vorjahr um diese Zeit (${fmtEur(series[closestIdx].eur)} am ${dateLabel})`;
   }
+  return hints;
+}
+
+// Ferienzeiten-Info-Punkte im "Gesamt"-Chart (Nutzer-Feedback 20.08.2026: "der
+// Punkt, an dem die meisten Bundeslaender diese Ferien haben"). Die 16
+// Bundeslaender haben jaehrlich wechselnde, ueber mehrere Wochen gestreute
+// Ferientermine (siehe KMK-Ferienkalender) - eine exakte, jahresspezifische Liste
+// aller 16 Bundeslaender-Termine liegt hier nicht vor (keine externe API gemaess
+// Projekt-Prinzip "kein Build-Schritt"/keine Fremdabhaengigkeit). Stattdessen eine
+// kalendarisch stabile Naeherung des TYPISCHEN Ueberschneidungspunkts:
+// - Winter (Weihnachten): 27.12. liegt fuer ALLE 16 Bundeslaender innerhalb der
+//   Weihnachtsferien - die einzige echte 16-von-16-Ueberschneidung im Jahr.
+// - Ostern: die Woche nach Ostersonntag (Gauss'sche Osterformel) - die meisten
+//   Bundeslaender legen ihre Osterferien in die 1-2 Wochen nach Ostern.
+// - Sommer: erste Augustwoche - beim KMK-Rotationsplan (Sommerferien ueber Ende
+//   Juni bis Mitte September gestreut) liegt hier die groesste Ueberschneidung.
+// - Herbst: letzte Oktoberwoche (rund um den 27.10., nach dem Tag der Deutschen
+//   Einheit) - Hauptueberschneidung der Herbstferien der meisten Bundeslaender.
+// Falls diese Naeherung fuer ein bestimmtes Jahr spuerbar daneben liegt, gerne
+// Bescheid geben - dann ersetzen wir sie durch die echten KMK-Termine.
+function computeEasterSunday(year) {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function holidayPeaksForYear(year) {
+  const easterPeak = new Date(computeEasterSunday(year).getTime() + 7 * 24 * 60 * 60 * 1000);
+  return [
+    { icon: "🐣", label: "Osterferien", date: easterPeak },
+    { icon: "☀️", label: "Sommerferien", date: new Date(Date.UTC(year, 7, 5)) },
+    { icon: "🍂", label: "Herbstferien", date: new Date(Date.UTC(year, 9, 27)) },
+    { icon: "❄️", label: "Weihnachtsferien", date: new Date(Date.UTC(year, 11, 27)) },
+  ];
+}
+
+function computeHolidayHints(series) {
+  const hints = {};
+  if (!series.length) return hints;
+  // weekStart kommt als volles ISO-Datum ("2025-08-18T00:00:00.000Z") von der
+  // Bruecke - isoWeekKey() erwartet ein reines "YYYY-MM-DD" und haengt selbst ein
+  // "T00:00:00Z" an, daher hier auf die ersten 10 Zeichen kuerzen (Bugfix: sonst
+  // doppeltes Zeitsuffix -> RangeError: Invalid time value).
+  const weekIndexByKey = {};
+  series.forEach((w, idx) => { weekIndexByKey[isoWeekKey(w.weekStart.slice(0, 10))] = idx; });
+
+  const years = new Set(series.map((w) => new Date(w.weekStart).getUTCFullYear()));
+  // Auch Vor-/Folgejahr abdecken, falls ein Ferienpunkt knapp ueber eine
+  // Jahresgrenze faellt (z.B. Weihnachtsferien Ende Dezember).
+  const uniqueYears = [...new Set([...years].flatMap((y) => [y - 1, y, y + 1]))];
+
+  uniqueYears.forEach((year) => {
+    holidayPeaksForYear(year).forEach((peak) => {
+      const key = isoWeekKey(peak.date.toISOString().slice(0, 10));
+      const idx = weekIndexByKey[key];
+      if (idx === undefined) return;
+      const label = `${peak.icon} ${peak.label} (Höhepunkt)`;
+      hints[idx] = hints[idx] ? `${hints[idx]} · ${label}` : label;
+    });
+  });
   return hints;
 }
 
@@ -1088,14 +1154,22 @@ function updateChart(range) {
       return iso ? `${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "";
     });
     currentSeasonalHints = computeSeasonalDips(series);
+    currentHolidayHints = computeHolidayHints(series);
+    // Ferien-Info-Punkte (gruen) sind ein eigenes, drittes Punkt-Aussehen neben dem
+    // Normalfall (Orange, klein) und den saisonalen Einbruch-Hinweisen (Blau, gross)
+    // - Einbrueche haben Vorrang, falls beides auf dieselbe Woche faellt.
     datasets = [
       {
         data: series.map((p) => p.eur ?? 0),
         borderColor: "#FF8A1F",
-        backgroundColor: series.map((_, i) => (currentSeasonalHints[i] ? "#3355FF" : "#FF8A1F")),
-        pointRadius: series.map((_, i) => (currentSeasonalHints[i] ? 5 : 2)),
-        pointBorderColor: series.map((_, i) => (currentSeasonalHints[i] ? "#ffffff" : "#FF8A1F")),
-        pointBorderWidth: series.map((_, i) => (currentSeasonalHints[i] ? 2 : 0)),
+        backgroundColor: series.map((_, i) =>
+          currentSeasonalHints[i] ? "#3355FF" : currentHolidayHints[i] ? "#3FBF6F" : "#FF8A1F"
+        ),
+        pointRadius: series.map((_, i) => (currentSeasonalHints[i] ? 5 : currentHolidayHints[i] ? 4 : 2)),
+        pointBorderColor: series.map((_, i) =>
+          currentSeasonalHints[i] || currentHolidayHints[i] ? "#ffffff" : "#FF8A1F"
+        ),
+        pointBorderWidth: series.map((_, i) => (currentSeasonalHints[i] || currentHolidayHints[i] ? 2 : 0)),
         borderWidth: 2,
         tension: 0.3,
         fill: false,
@@ -1104,6 +1178,7 @@ function updateChart(range) {
     chartType = "line";
   } else {
     currentSeasonalHints = {};
+    currentHolidayHints = {};
     const cmp =
       range === "daily"
         ? buildDayCompare(latestData.history?.intraday ?? [], latestData.readoutTimeWeekly, latestData.history?.daily ?? [])
@@ -1245,11 +1320,14 @@ function updateChart(range) {
     options: {
       plugins: {
         legend: { display: datasets.length > 1 },
-        // Saisonale Hinweise als Tooltip-Zusatzzeile bei markierten Punkten in der
-        // "Gesamt"-Ansicht (Nutzer-Feedback 19.08.2026).
+        // Saisonale Hinweise + Ferien-Info-Punkte als Tooltip-Zusatzzeile(n) bei
+        // markierten Punkten in der "Gesamt"-Ansicht (Nutzer-Feedback 19./20.08.2026).
         tooltip: {
           callbacks: {
-            afterLabel: (context) => currentSeasonalHints[context.dataIndex] || undefined,
+            afterLabel: (context) => {
+              const parts = [currentSeasonalHints[context.dataIndex], currentHolidayHints[context.dataIndex]].filter(Boolean);
+              return parts.length ? parts : undefined;
+            },
           },
         },
       },
