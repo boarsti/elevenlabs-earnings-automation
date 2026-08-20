@@ -9,6 +9,14 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
+- **iOS-App auf Dashboard-Stand synchronisiert**: "bis jetzt ca." orange, "Prognose"
+  blau + in EUR, Rechenbasis-Text bei "Ø pro Tag" - sowie neu ein Tagesumsatz-
+  Balkendiagramm im Verlauf-Tab (bislang fehlte das komplett) mit Ablesezeit-Farb-
+  markierung und 3 Referenzlinien (Ø, Ø Vorwoche, Ø Vorjahr-KW). ([f6e47f1](../../commit/f6e47f1))
+- **Prognose in EUR + 2 Referenzlinien im Balkendiagramm**: "Prognose bis
+  Wochenende:" jetzt in EUR statt USD; Tagesumsatz-Balkendiagramm zeigt zusaetzlich
+  zum Gesamt-Ø den Durchschnitt aus Vorwoche und aus derselben KW im Vorjahr.
+  ([74c85e8](../../commit/74c85e8))
 - **Dashboard-Feinschliff**: $/€-Zeichen jetzt hinter dem Betrag ("12,82 $"), Karte
   "Diese Woche" farblich differenziert (Amber/Blau), Karte "Ø pro Tag" zeigt jetzt die
   Rechenbasis ("berechnet aus 2T 4Std"), Tagesumsatz-Balkendiagramm mit
