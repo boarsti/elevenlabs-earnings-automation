@@ -1,0 +1,67 @@
+# Changelog
+
+Chronologische Übersicht aller nennenswerten Änderungen an Dashboard, iOS-App,
+Datenbrücke (Code.gs) und Collector. Neueste Einträge oben. Jeder Eintrag verlinkt
+auf den zugehörigen Commit für Details.
+
+Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
+formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
+
+## 2026-08-20
+
+- **Dashboard-Feinschliff**: $/€-Zeichen jetzt hinter dem Betrag ("12,82 $"), Karte
+  "Diese Woche" farblich differenziert (Amber/Blau), Karte "Ø pro Tag" zeigt jetzt die
+  Rechenbasis ("berechnet aus 2T 4Std"), Tagesumsatz-Balkendiagramm mit
+  Tagesdurchschnitts-Linie und präziserer "neue Woche"-Beschriftung.
+  ([8a3509c](../../commit/8a3509c))
+- **Automatischer Collector-Trigger**: Refresh-Button löst jetzt den GitHub-Actions-
+  Collector direkt aus (statt nur die Bridge neu abzufragen) und wartet automatisch auf
+  das Ergebnis. GitHub-Token liegt sicher in Apps-Script-Skripteigenschaften, nie im
+  Code. ([828b660](../../commit/828b660))
+- **Ablesezeit-Grenze im Balkendiagramm**: Balken vor der wöchentlichen Ablesezeit
+  jetzt blau markiert (Vorwoche) statt ununterscheidbar von der aktuellen Periode.
+  ([ce21c51](../../commit/ce21c51))
+- **Tagesumsatz-Balkendiagramm**: neue 2/3+1/3-Ansicht in der Wochenansicht zeigt den
+  Tagesumsatz jedes einzelnen Tages als Balken neben dem bestehenden Linienchart.
+  ([081673f](../../commit/081673f))
+- **iOS-App**: volle Feature-Parität zum HTML-Dashboard hergestellt (Rekorde, Insights,
+  Vorjahresvergleich, KW-/Δ-Spalten in der Auszahlungsliste). ([7913d79](../../commit/7913d79))
+- **Vollständiger Verlaufs-Audit**: verbleibende Lücken aus der Datenverlust-
+  Rekonstruktion (siehe unten) geschlossen - einklappbare Auszahlungsliste, saisonale
+  Hinweise im Gesamt-Chart, Original-Fassung von `fmtSinceLabel`.
+  ([9083c9b](../../commit/9083c9b))
+- **Git-Sicherheitsregel dokumentiert**: nach dem Datenverlust-Vorfall (siehe unten)
+  als CLAUDE.md-Regel verankert - vor jeder destruktiven Git-Operation zwingend erst
+  uncommitete Änderungen sichern. ([ff52c10](../../commit/ff52c10))
+- **Kopfzeilen-Karten (Insights) wiederhergestellt**: Sparkline, Rekorde, Prognose,
+  Musterkennung (saisonal/Wochentag/Ausreißer) - aus einer vorangegangenen Session
+  verlorene und aus den Sitzungsprotokollen rekonstruierte Arbeit.
+  ([e37eec0](../../commit/e37eec0))
+- **sinceAnchorIso-Regression behoben** + Vorjahresvergleich im Chart wiederhergestellt
+  (ebenfalls Teil der Datenverlust-Rekonstruktion). ([96e680f](../../commit/96e680f))
+
+## 2026-08-19
+
+- **Datenverlust-Vorfall**: ein `git-filter-repo --force`-Lauf (zum Entfernen privater
+  Dateien aus der Git-Historie) hat versehentlich ~10 Stunden uncommitete Arbeit am
+  Dashboard verworfen. Teilweise am selben Tag, teilweise am 20.08. aus den
+  Sitzungsprotokollen rekonstruiert.
+- **Security-Audit**: vollständige Prüfung auf Hacker-/Fremdzugriff durchgeführt
+  (`docs/security/2026-08-19-security-audit.md`). Einziger echter Fund (private
+  Recherchedokumente im Repo) behoben, ACCESS_TOKEN rotiert.
+- **Täglicher Reset-Zeitpunkt-Fix**: "Seit gestern"-Wert berechnet sich jetzt exakt ab
+  dem wöchentlichen Ablesezeitpunkt statt als rollierende 24h-Differenz.
+- **iOS-App**: komplett auf aktuelle Bridge-Feldnamen umgestellt, 3-Tab-Design.
+- Diverse Fixes: Intraday-Historie dauerhaft statt 48h-rollierend, Tag-Chart-
+  Kollisionen durch zu grobes Stunden-Raster behoben.
+
+## 2026-08-18
+
+- Erste vollständige Implementierung: Collector (Playwright + GitHub Actions),
+  Apps-Script-Datenbrücke, HTML-Dashboard, iOS-App-Grundgerüst.
+- Marken-Styleguide, Vorwochenvergleich, 5 eigenständige Graph-Ansichten
+  (Tag/Woche/Monat/Jahr/Gesamt), PIN-Sperre, Logo.
+
+---
+
+*Ältere/detailliertere Historie: `git log`.*

@@ -92,6 +92,31 @@ Tabellenzeilen, Insight-Popover etc. werden per Template-String direkt in `inner
 
 ---
 
+## 🆕 Nachtrag 20.08.2026: neuer `triggerCollector`-Endpunkt
+
+Neue Funktionalität: Der Refresh-Button im Dashboard löst jetzt den GitHub-Actions-
+Collector-Workflow direkt aus (`?action=triggerCollector`), statt nur auf den
+15-Minuten-Cron zu warten. Damit ändert sich **Punkt 5 der ursprünglichen Prüfung**
+("Schreibender Zugriff über die Apps-Script-Bridge... nur lesen") — dieser Endpunkt
+hat einen echten Seiteneffekt (löst einen externen Workflow-Lauf aus). Sicherheits-
+Einschätzung dazu:
+
+- **Zugriffsschutz**: derselbe `ACCESS_TOKEN` wie beim Lesen — kein separater, evtl.
+  schwächerer Schutz für den neuen, wirkungsvolleren Endpunkt.
+- **GitHub-Token-Scope**: Fine-grained PAT, beschränkt auf **genau ein Repo**
+  (`boarsti/elevenlabs-earnings-automation`) und **nur** die Berechtigung
+  "Actions: Read and write" — kein Zugriff auf Code, Issues, andere Repos oder das
+  Konto insgesamt. Liegt ausschließlich als Apps-Script-Skripteigenschaft
+  (`GITHUB_PAT`), nie im Code, nie im Git-Repo, nie im Client/Browser sichtbar.
+- **Schaden im schlimmsten Fall bei `ACCESS_TOKEN`-Leak**: Ein Angreifer könnte den
+  Collector beliebig oft manuell antriggern (verschwendete GitHub-Actions-Minuten,
+  ggf. schnellere Ausschöpfung des Kontingents) — aber **keinen** Lese-/Schreibzugriff
+  auf Code, andere Secrets oder den ElevenLabs-Account selbst. Kein neuer Zugriff auf
+  Finanz-/Kontodaten, nur auf die Auslösefrequenz eines bereits bestehenden,
+  harmlosen Lesevorgangs.
+- **Bewertung**: akzeptables Risiko, klar abgegrenzter Blast Radius, kein
+  Kompromittierungspfad zu sensibleren Systemen.
+
 ## Nächste Schritte
 
 - [ ] **Token rotieren** (`ACCESS_TOKEN`/`BRIDGE_TOKEN`) — wird jetzt umgesetzt (neuer Zufallstoken, Code.gs + index.html + iOS Config.swift aktualisiert, neu deployed)
