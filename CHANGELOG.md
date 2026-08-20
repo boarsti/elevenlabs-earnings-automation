@@ -9,6 +9,17 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Email-Report: EUR-Monatsprognose, rollover-basierter Versand, klarere Betreffzeile**:
+  "Prognose bis Monatsende" jetzt in EUR statt USD; Versand nicht mehr fix
+  montags 8 Uhr, sondern `maybeSendWeeklyReportEmail()` prüft alle 15 Minuten
+  (getaktet wie der Collector) auf einen neuen `readoutTimeWeekly`-Rollover und
+  verschickt dann sofort; Betreff/Kopfzeile "Wochenreport · KWxx" (irreführend,
+  da nicht an die ISO-Kalenderwoche gebunden) durch "Abschlussbericht vom
+  [Datum]" ersetzt. ([2a0fe64](../../commit/2a0fe64), [2080fcd](../../commit/2080fcd))
+- **Balken-Tooltip zeigt %-Veränderung statt Wertwiederholung**: Mouse-over auf
+  den Balkendiagrammen (Woche/Monat/Jahr/Tag) zeigte bisher nur den bereits als
+  Beschriftung sichtbaren Wert erneut - zeigt jetzt die prozentuale Veränderung
+  zum vorherigen Balken. ([2a0fe64](../../commit/2a0fe64))
 - **Collector-Tagesbucket auf Abrechnungstag statt Mitternacht umgestellt**:
   `TagesumsatzUSD`/`Datum` in `collector/src/collect.js` wurden bisher strikt nach
   Kalendertag (Europe/Berlin-Mitternacht) gebucketet, unabhängig von der
