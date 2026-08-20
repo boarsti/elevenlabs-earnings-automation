@@ -9,6 +9,10 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
+- **Monatsübersicht + CSV-Export**: neue Monatstabelle (Summe, Ø/Woche, Δ Vormonat)
+  in "Alle Auszahlungen", plus ⬇ CSV-Button für eine unabhängig archivierbare
+  Momentaufnahme aller Auszahlungen (Steuernachweis/Backup, unabhängig von
+  Google/ElevenLabs). ([32796f2](../../commit/32796f2))
 - **Kompaktes Desktop-Layout**: Kopfzeile von gestapelt auf eine Zeile umgebaut
   (Kurve/Trend links, Logo/Titel mittig, Ablesezeit/Letzter Datenpunkt rechts),
   Karten und Verlauf-Sektion enger gepolstert - passt jetzt bei 1920x1080
