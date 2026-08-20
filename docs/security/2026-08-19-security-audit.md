@@ -125,14 +125,19 @@ also kein neuer über `ACCESS_TOKEN` erreichbarer Angriffsvektor):
 **Wöchentlicher Email-Report** (`sendWeeklyReportEmail`, montags per Trigger):
 - Nutzt `MailApp` (Googles eingebauter Mailversand unter dem eigenen Konto) statt
   einer externen Mail-API — **kein neues Secret/SMTP-Passwort**.
-- Versand ausschließlich an das eigene Google-Konto (oder eine per Script-Property
-  `REPORT_RECIPIENT_EMAIL` selbst festgelegte Adresse) — kein Empfänger von außen
-  beeinflussbar.
+- Versand an eine im Code fest verdrahtete Empfängeradresse (`info@thorsten-schmidt.de`,
+  Nutzer-Anforderung 20.08.2026) — keine Geheimnisinformation, daher unbedenklich im
+  Code statt als Script-Property; kein Empfänger von außen beeinflussbar.
 - Einmalige Google-Berechtigung nötig ("E-Mails senden") — nur der Kontoinhaber
   selbst kann das bestätigen (Passkey/Biometrie), wurde am 20.08.2026 erteilt.
+- **Design-Update 20.08.2026**: Das E-Mail-Layout wurde 1:1 an das Dashboard-Design
+  angeglichen (identische Farb-Tokens, Logo, Fonts aus `html-dashboard/index.html`,
+  siehe `apps-script/Code.gs`, Konstanten `EMAIL_COLOR_*`/`EMAIL_FONT_*`) — rein
+  optische Änderung, keine neue Datenquelle, kein verändertes Bedrohungsmodell.
 - **Schaden im schlimmsten Fall**: keiner ersichtlich — der Trigger läuft
-  serverseitig unter dem eigenen Google-Konto, sendet ausschließlich an sich selbst,
-  enthält keine Secrets/Tokens im Mailinhalt.
+  serverseitig unter dem eigenen Google-Konto, sendet an eine fest im Code
+  hinterlegte, selbst kontrollierte Adresse, enthält keine Secrets/Tokens im
+  Mailinhalt.
 
 **Branchennews-Sammlung** (`fetchIndustryNews`, täglich per Trigger):
 - Ruft vier öffentliche RSS-Feeds ab (Voicebot.ai, Synthedia, TechCrunch AI,
