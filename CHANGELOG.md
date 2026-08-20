@@ -9,6 +9,13 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
+- **Wochen-Prognose sichtbar gemacht (Balken + Feld2/Feld3)**: der laufende
+  Wochen-Balken im "Woche"-Balkendiagramm zeigt jetzt einen transparenten
+  Prognose-Aufsatz (wie in der Jahresansicht). Feld2 "Diese Woche" zeigt die
+  Prognose zusätzlich in $ (bisher nur €) - das ist der gesuchte "aktuelle
+  Gesamt-Dollar-Wert" (Ist + Restbetrag). Feld3 "Ø pro Tag" bekommt eine neue
+  Zeile mit dem hochgerechneten Tagesschnitt über die volle Woche.
+  ([1272293](../../commit/1272293))
 - **Branchennews als Liste - inline statt eigener Seite**: die News waren
   bisher nur per Hover auf die violetten Chart-Punkte lesbar. Erst als eigene
   Seite (`news.html`) gebaut, auf Nutzerwunsch ("bleiben auf der Seite und
