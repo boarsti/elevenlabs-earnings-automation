@@ -581,7 +581,7 @@ function sendWeeklyReportEmail() {
       <div style="text-align:center;padding-bottom:16px;">
         <img src="${EMAIL_LOGO_DATA_URI}" width="50" height="50" alt="Logo" style="display:block;margin:0 auto 4px;border-radius:8px;" />
         <p style="margin:0;font-family:${EMAIL_FONT_DISPLAY};font-weight:900;font-size:18px;line-height:1.2;color:${EMAIL_COLOR_TEXT};">ElevenLabs Einnahmen</p>
-        <p style="margin:2px 0 0;font-size:12px;font-weight:500;color:${EMAIL_COLOR_MUTED};">Wochenreport · ${kwLabel} · Stand ${latestDateLabel}</p>
+        <p style="margin:2px 0 0;font-size:12px;font-weight:500;color:${EMAIL_COLOR_MUTED};">Abschlussbericht vom ${latestDateLabel}</p>
       </div>
 
       <div style="background:${EMAIL_COLOR_CARD_BG};border:1px solid ${EMAIL_COLOR_CARD_BORDER};border-radius:10px;padding:16px;text-align:center;margin-bottom:12px;">
@@ -658,7 +658,11 @@ function sendWeeklyReportEmail() {
 
   const mailOptions = {
     to: recipient,
-    subject: `ElevenLabs Wochenreport – ${kwLabel || Utilities.formatDate(new Date(), "Europe/Berlin", "dd.MM.yyyy")}`,
+    // Nutzer-Feedback 21.08.2026: "Wochenreport · KW34" war irrefuehrend - das Datum
+    // bezieht sich auf die letzte Abrechnungszeile (weekStart), nicht auf "heute", und
+    // der rollierende 7-Tage-Abrechnungszeitraum faellt nicht zwingend mit der ISO-
+    // Kalenderwoche zusammen. "Abschlussbericht vom [Datum]" ohne KW-Bezug ist eindeutig.
+    subject: `ElevenLabs Abschlussbericht – ${latestDateLabel !== "—" ? latestDateLabel : Utilities.formatDate(new Date(), "Europe/Berlin", "dd.MM.yyyy")}`,
     htmlBody: html,
   };
   if (weeklyChartBlob) {
