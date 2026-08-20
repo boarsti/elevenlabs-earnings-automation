@@ -104,7 +104,10 @@
         </div>
       </div>
       <p id="readoutLabel" class="text-sm muted font-num">Ablesezeit diese Woche: —</p>
-      <p id="staleWarning" class="hidden text-amber-deep text-sm mt-2 font-medium">⚠️ Daten veraltet</p>
+      <div class="flex items-center justify-center gap-2 mt-1">
+        <p id="lastDataPointLabel" class="text-sm font-num font-medium muted">Letzter Datenpunkt: —</p>
+        <button id="refreshBtn" class="text-sm muted" style="line-height:1;" title="Jetzt neu von der Bridge abfragen">↻</button>
+      </div>
     </header>
 
     <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -161,7 +164,15 @@
           <button data-range="total" class="range-btn px-3 py-1 rounded-full">Gesamt</button>
         </div>
       </div>
-      <canvas id="historyChart" height="90"></canvas>
+      <div class="flex gap-4 items-stretch">
+        <div class="flex-1" style="min-width:0;">
+          <canvas id="historyChart" height="90"></canvas>
+        </div>
+        <div id="dailyBarWrap" class="hidden" style="width:33%; min-width:0;">
+          <p class="text-xs muted mb-1">Tagesumsatz (diese Woche)</p>
+          <canvas id="dailyBarChart" height="90"></canvas>
+        </div>
+      </div>
     </section>
 
     <section class="card p-4">
@@ -250,6 +261,7 @@ setInterval(() => {
 }, 5000);
 
 let chart;
+let dailyBarChart;
 let latestData = null;
 let currentSeasonalHints = {}; // dataIndex -> Hinweistext, nur in der "Gesamt"-Ansicht befuellt
 let nextTickAt = Date.now() + POLL_INTERVAL_MS;
@@ -659,7 +671,18 @@ function render(data) {
     : "—";
 
   const weekly = data.history?.weekly ?? [];
-  document.getElementById("staleWarning").classList.toggle("hidden", !data.stale);
+  // Statt einer vagen "Daten veraltet"-Warnung immer die konkrete Uhrzeit des letzten
+  // Datenpunkts zeigen (Nutzer-Feedback 20.08.2026) - bei Veraltung zusaetzlich farblich
+  // hervorgehoben, damit sofort ersichtlich ist, wie alt der Wert tatsaechlich ist.
+  const lastDataPointEl = document.getElementById("lastDataPointLabel");
+  if (data.lastUpdated) {
+    const timePart = new Date(data.lastUpdated).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    lastDataPointEl.textContent = `${data.stale ? "⚠️ " : ""}Letzter Datenpunkt: ${timePart}`;
+  } else {
+    lastDataPointEl.textContent = "Letzter Datenpunkt: —";
+  }
+  lastDataPointEl.classList.toggle("text-amber-deep", data.stale);
+  lastDataPointEl.classList.toggle("muted", !data.stale);
   document.getElementById("lastUpdated").textContent = data.lastUpdated
     ? new Date(data.lastUpdated).toLocaleString("de-DE")
     : "—";
@@ -857,6 +880,10 @@ function buildWeekCompare(daily) {
     thisValues: dayNames.map((_, i) => thisWeek[i]?.usd ?? null),
     lastValues: dayNames.map((_, i) => lastWeek[i]?.usd ?? null),
     lastYearValues: lastYearWeek ? dayNames.map((_, i) => lastYearWeek[i]?.usd ?? null) : null,
+    // Echter Tagesumsatz (nicht der kumulierte Wochenzaehler) je Tag dieser Woche - fuer
+    // das Balkendiagramm "Tagesumsatz (diese Woche)" (Nutzer-Feedback 20.08.2026).
+    thisWeekDailyUsd: dayNames.map((_, i) => thisWeek[i]?.tagesumsatzUsd ?? null),
+    dayLabels: dayNames,
     thisLabel: "Diese Woche",
     lastLabel: "Vorwoche",
     lastYearLabel: `Vorjahr (KW${isoWeekNumber(lastYearMonday)})`,
@@ -930,6 +957,7 @@ function updateChart(range) {
   });
 
   let labels, datasets, chartType;
+  let weekDailyBars = null; // nur befuellt in der Wochenansicht, siehe Balkendiagramm unten
 
   if (range === "total") {
     // "Gesamt": voller Verlauf seit Beginn der Aufzeichnung, ohne Vergleichslinie.
@@ -964,6 +992,10 @@ function updateChart(range) {
         : range === "monthly"
         ? buildMonthCompare(latestData.history?.daily ?? [])
         : buildYearCompare(latestData.history?.monthly ?? []);
+
+    if (range === "weekly" && cmp) {
+      weekDailyBars = { labels: cmp.dayLabels, values: cmp.thisWeekDailyUsd };
+    }
 
     if (cmp) {
       labels = cmp.labels;
@@ -1085,6 +1117,35 @@ function updateChart(range) {
       },
     },
   });
+
+  // Balkendiagramm "Tagesumsatz (diese Woche)" - nur in der Wochenansicht, 2/3+1/3-
+  // Layout neben der bestehenden Linie (Nutzer-Feedback 20.08.2026: "auf einen Blick
+  // sehen, welcher Tag wie abgeschnitten hat", analog der alten Sheet-Ansicht).
+  const dailyBarWrap = document.getElementById("dailyBarWrap");
+  if (weekDailyBars) {
+    dailyBarWrap.classList.remove("hidden");
+    if (dailyBarChart) dailyBarChart.destroy();
+    dailyBarChart = new Chart(document.getElementById("dailyBarChart"), {
+      type: "bar",
+      data: {
+        labels: weekDailyBars.labels,
+        datasets: [{ data: weekDailyBars.values, backgroundColor: "#FF8A1F", borderRadius: 4 }],
+      },
+      options: {
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: "#9aa0c7", font: { size: 10 } }, grid: { display: false } },
+          y: { ticks: { color: "#9aa0c7" }, grid: { color: "rgba(148, 163, 199, 0.35)" } },
+        },
+      },
+    });
+  } else {
+    dailyBarWrap.classList.add("hidden");
+    if (dailyBarChart) {
+      dailyBarChart.destroy();
+      dailyBarChart = null;
+    }
+  }
 }
 
 document.querySelectorAll(".range-btn").forEach((b) =>
@@ -1140,6 +1201,19 @@ function updateRangeButtonLabels() {
   document.getElementById("btnYearly").textContent = String(now.getFullYear());
 }
 updateRangeButtonLabels();
+
+// Manueller Refresh: fragt sofort die Bridge (Google Sheet) erneut ab, statt auf den
+// naechsten automatischen Poll zu warten (Nutzer-Feedback 20.08.2026). Holt NUR den
+// zuletzt vom Collector geschriebenen Wert - kann den Collector selbst (die GitHub
+// Action, die ElevenLabs abgreift) nicht vorzeitig auslösen.
+document.getElementById("refreshBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("refreshBtn");
+  btn.disabled = true;
+  btn.style.opacity = "0.4";
+  await tick();
+  btn.disabled = false;
+  btn.style.opacity = "1";
+});
 
 tick();
 setInterval(tick, POLL_INTERVAL_MS);
