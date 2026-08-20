@@ -619,3 +619,101 @@ function setupIndustryNewsTrigger() {
   Logger.log("Taeglicher Branchennews-Trigger eingerichtet (ca. 6 Uhr).");
   fetchIndustryNews(); // Direkt einen ersten Durchlauf ausfuehren statt bis morgen zu warten.
 }
+
+// EINMALIG von Hand ausfuehren (Nutzer-Anfrage 20.08.2026): der taegliche RSS-
+// Trigger oben sammelt nur NEUE Artikel ab dem Tag seiner Einrichtung - die
+// Feeds selbst haben kein Archiv fuer 2025. Damit die violetten News-Punkte im
+// "Gesamt"-Chart auch rueckwirkend zur Verfuegung stehen (um von Hand zu prüfen,
+// ob sich grosse Branchen-Ereignisse im eigenen Kurvenverlauf wiederfinden - siehe
+// Kommentar bei NEWS_RSS_FEEDS: bewusst keine automatische Kausalitaetsbehauptung),
+// hier eine von Hand recherchierte, mit echten Quellen belegte Auswahl groesserer
+// Ereignisse aus der Audio-/Voice-KI-Branche seit Beginn der Datenreihe (Feb 2025).
+// Tage ohne exakt bekanntes Datum (Quelle nennt nur den Monat) sind auf den 1./15.
+// gesetzt - fuer die wochenweise Zuordnung im Chart reicht das, siehe readIndustryNews().
+// Dedupliziert wie fetchIndustryNews() ueber den Link, daher gefahrlos mehrfach
+// ausfuehrbar.
+function backfillHistoricalIndustryNews() {
+  const HISTORICAL_NEWS = [
+    {
+      date: "2025-02-10",
+      titleDe: "ElevenLabs startet Scribe (Speech-to-Text) und Audiobook-Partnerschaft mit Spotify",
+      titleOrig: "ElevenLabs launches Scribe speech-to-text model; Spotify partners for AI-narrated audiobooks in 29 languages",
+      link: "https://thursdai.news/companies/elevenlabs",
+      source: "ElevenLabs-Timeline (ThursdAI)",
+    },
+    {
+      date: "2025-06-15",
+      titleDe: "Eleven v3 Alpha: ausdrucksstärkere Sprache, 41 neue Sprachen, Conversational AI",
+      titleOrig: "ElevenLabs releases Eleven v3 Alpha with expressive speech, 41 new languages, and Conversational AI",
+      link: "https://thursdai.news/companies/elevenlabs#v3-alpha",
+      source: "ElevenLabs-Timeline (ThursdAI)",
+    },
+    {
+      date: "2025-08-05",
+      titleDe: "ElevenLabs startet KI-Musikgenerator für kommerzielle Nutzung",
+      titleOrig: "ElevenLabs launches an AI music generator, which it claims is cleared for commercial use",
+      link: "https://techcrunch.com/2025/08/05/elevenlabs-launches-an-ai-music-generator-which-it-claims-is-cleared-for-commercial-use/",
+      source: "TechCrunch",
+    },
+    {
+      date: "2025-11-11",
+      titleDe: "ElevenLabs Summit: Hollywood-Partnerschaften (Michael Caine, Matthew McConaughey) und Iconic Marketplace",
+      titleOrig: "ElevenLabs Launches Advanced Capabilities for Enterprise AI Agents at Inaugural Summit",
+      link: "https://www.businesswire.com/news/home/20251111167214/en/ElevenLabs-Launches-Advanced-Capabilities-for-Enterprise-AI-Agents-at-Inaugural-Summit",
+      source: "BusinessWire",
+    },
+    {
+      date: "2026-02-04",
+      titleDe: "ElevenLabs sammelt 500 Mio. $ Series D bei 11 Mrd. $ Bewertung ein",
+      titleOrig: "Nvidia-backed AI voice startup ElevenLabs hits $11 billion valuation in fresh fundraise, as it eyes IPO",
+      link: "https://www.cnbc.com/2026/02/04/nvidia-backed-ai-startup-elevenlabs-11-billion-valuation.html",
+      source: "CNBC",
+    },
+    {
+      date: "2026-04-15",
+      titleDe: "ElevenLabs erreicht 500 Mio. $ Jahresumsatz (ARR), von 350 Mio. $ Ende 2025",
+      titleOrig: "ElevenLabs hits $500M in ARR, up from $350M at the end of 2025",
+      link: "https://texttolab.com/blog/elevenlabs-news",
+      source: "TextToLab",
+    },
+    {
+      date: "2026-05-01",
+      titleDe: "ElevenReader wird vollwertige Hörbuch-Plattform (200.000 Titel), Spotify-Partnerschaft erweitert",
+      titleOrig: "ElevenReader becomes a full audiobook platform with 200,000 human-narrated titles; Spotify partnership expands for author-published AI audiobooks",
+      link: "https://texttolab.com/blog/elevenlabs-news#elevenreader",
+      source: "TextToLab",
+    },
+    {
+      date: "2026-05-10",
+      titleDe: "OpenAI übernimmt Voice-Cloning-Startup Weights.gg",
+      titleOrig: "OpenAI quietly acquires AI voice cloning startup Weights.gg",
+      link: "https://www.biometricupdate.com/202605/openai-quietly-acquires-ai-voice-cloning-startup-weights-gg",
+      source: "Biometric Update",
+    },
+    {
+      date: "2026-06-01",
+      titleDe: "Sammelklagen (BIPA) gegen ElevenLabs und weitere Tech-Konzerne wegen KI-Stimmtraining ohne Zustimmung",
+      titleOrig: "Biometric privacy lawsuits filed against ElevenLabs, Google, Amazon, Meta and others over AI voice training without consent",
+      link: "https://texttolab.com/blog/elevenlabs-news#bipa",
+      source: "TextToLab",
+    },
+  ];
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName("IndustryNews");
+  if (!sheet) {
+    sheet = ss.insertSheet("IndustryNews");
+    sheet.appendRow(["Datum", "Titel (DE)", "Titel (Original)", "Link", "Quelle"]);
+  }
+  const existingLinks = new Set(sheet.getDataRange().getValues().slice(1).map((r) => r[3]));
+  const newRows = HISTORICAL_NEWS.filter((n) => !existingLinks.has(n.link)).map((n) => [
+    new Date(n.date),
+    n.titleDe,
+    n.titleOrig,
+    n.link,
+    n.source,
+  ]);
+  if (newRows.length) {
+    sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, 5).setValues(newRows);
+  }
+  Logger.log(`Rueckwirkende Branchennews: ${newRows.length} neue Eintraege hinzugefuegt.`);
+}
