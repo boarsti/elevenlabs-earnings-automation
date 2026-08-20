@@ -9,10 +9,17 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
-- **Eigene Branchennews-Seite (`news.html`)**: die News waren bisher nur per
-  Hover auf die violetten Chart-Punkte lesbar. Neue, im Dashboard-Look
-  gehaltene Seite mit vollständiger, verlinkter Liste (Datum/Titel/Quelle),
-  erreichbar über "📰 News" bei "Alle Auszahlungen". ([96b8547](../../commit/96b8547))
+- **Branchennews als Liste - inline statt eigener Seite**: die News waren
+  bisher nur per Hover auf die violetten Chart-Punkte lesbar. Erst als eigene
+  Seite (`news.html`) gebaut, auf Nutzerwunsch ("bleiben auf der Seite und
+  wechseln nicht") wieder verworfen zugunsten von zwei Tabs
+  ("Auszahlungen"/"📰 News") im selben "Alle Auszahlungen"-Feld - News zeigen
+  sich dort anstelle der Auszahlungstabellen, kein Seitenwechsel nötig.
+  ([db514df](../../commit/db514df))
+- **Referenzlinien-Kollision im Tagesumsatz-Chart behoben**: zwei gepunktete
+  Linien mit ähnlichem Wert überlagerten sich unlesbar (Nutzer-Feedback zum
+  Do 20.08.) - Labels weichen jetzt bei zu geringem Abstand vertikal aus,
+  die Linien selbst bleiben exakt an ihrer Position. ([db514df](../../commit/db514df))
 - **Branchennews live aktiviert + rückwirkender Backfill**: der tägliche RSS-
   Trigger lief erstmals (16 aktuelle Artikel gesammelt). Da RSS-Feeds kein
   Archiv für 2025 haben, zusätzlich 9 von Hand recherchierte, quellenbelegte
