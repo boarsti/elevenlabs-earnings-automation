@@ -187,7 +187,7 @@
           <canvas id="historyChart"></canvas>
         </div>
         <div id="dailyBarWrap" class="hidden flex flex-col" style="width:33%; min-width:0;">
-          <p class="text-xs muted mb-1">Tagesumsatz (diese Woche)</p>
+          <p id="dailyBarTitle" class="text-xs muted mb-1">Tagesumsatz (diese Woche)</p>
           <div style="position:relative; flex:1; min-height:0;">
             <canvas id="dailyBarChart"></canvas>
           </div>
@@ -1054,6 +1054,82 @@ function buildMonthCompare(daily) {
   };
 }
 
+// Hochrechnung des laufenden Monats aus dem bisherigen Datenstand (Nutzer-Feedback
+// 20.08.2026: "letzte der 12 Monate ist der aktuelle Monat mit hochgerechneter
+// Prognose") - dieselbe wochentag-bewusste Methode wie computeWeekProjection: fuer
+// jeden Tag des Monats der echte Tagesumsatz falls bekannt, sonst der
+// Wochentags-Durchschnitt (faellt auf den Gesamtschnitt zurueck, wenn fuer den
+// Wochentag noch keine eigene Historie vorliegt). Deckt sowohl vergangene Tage ohne
+// Wert (seltene Luecken) als auch die noch bevorstehenden Tage des Monats ab.
+function computeMonthProjection(daily, year, month) {
+  const { avgs } = computeWeekdayAverages(daily);
+  const withVal = daily.filter((d) => d.tagesumsatzUsd !== null && d.tagesumsatzUsd !== undefined);
+  const fallback = withVal.length ? withVal.reduce((a, d) => a + d.tagesumsatzUsd, 0) / withVal.length : 0;
+  const byDate = {};
+  daily.forEach((d) => { byDate[d.date] = d; });
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  let sum = 0;
+  for (let day = 1; day <= daysInMonth; day++) {
+    const iso = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const row = byDate[iso];
+    if (row && row.tagesumsatzUsd !== null && row.tagesumsatzUsd !== undefined) {
+      sum += row.tagesumsatzUsd;
+    } else {
+      const wd = new Date(iso + "T00:00:00Z").getUTCDay();
+      sum += avgs[wd] ?? fallback;
+    }
+  }
+  return sum;
+}
+
+// Balkendiagramm "Monatsumsätze" fuer die "Monat"-Ansicht, analog zum Tagesumsatz-
+// Balkendiagramm der Wochenansicht (Nutzer-Feedback 20.08.2026: "teile die
+// Verlaufsanzeige AUGUST ebenfalls auf in 2/3 Kurvendiagramm und 1/3
+// Monatsumsätze"). Letzte 12 Kalendermonate, der laufende Monat immer ganz rechts -
+// bei Monatswechsel ruecken alle Balken automatisch nach links, weil hier bei jedem
+// Aufruf neu ab "heute minus 11 Monate" gerechnet wird (keine gespeicherte Position).
+function buildMonthlyBars(data) {
+  const daily = data.history?.daily ?? [];
+  if (!daily.length) return null;
+  const byMonthTotal = {};
+  daily.forEach((d) => {
+    if (d.tagesumsatzUsd === null || d.tagesumsatzUsd === undefined) return;
+    const mk = d.date.slice(0, 7); // "YYYY-MM"
+    byMonthTotal[mk] = (byMonthTotal[mk] || 0) + d.tagesumsatzUsd;
+  });
+  const now = new Date();
+  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const monthKeys = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getFullYear(), now.getMonth() - i, 1));
+    monthKeys.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
+  }
+  const monthNamesShort3 = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+  const labels = monthKeys.map((mk) => {
+    const [y, m] = mk.split("-");
+    return `${monthNamesShort3[Number(m) - 1]} ${y.slice(2)}`;
+  });
+  const values = monthKeys.map((mk) => {
+    if (mk === currentMonthKey) {
+      const [y, m] = mk.split("-");
+      return computeMonthProjection(daily, Number(y), Number(m));
+    }
+    return byMonthTotal[mk] !== undefined ? byMonthTotal[mk] : null;
+  });
+  const projectedIndex = monthKeys.indexOf(currentMonthKey);
+  return {
+    title: "Monatsumsätze (letzte 12 Monate)",
+    labels,
+    values,
+    readoutDayIndex: null,
+    readoutLabel: "",
+    avgDailyUsd: null,
+    lastWeekAvg: null,
+    lastYearWeekAvg: null,
+    projectedIndex: projectedIndex >= 0 ? projectedIndex : null,
+  };
+}
+
 // "Jahr": Monatswerte (EUR, aus den woechentlichen Auszahlungen aggregiert) dieses
 // Jahr vs. Vorjahr, Jan-Dez nebeneinander.
 function buildYearCompare(monthly) {
@@ -1143,7 +1219,7 @@ const avgLinePlugin = {
 // Projekt-Prinzip "kein Build-Schritt"), stattdessen ein minimales Inline-Plugin.
 const barValueLabelsPlugin = {
   id: "barValueLabels",
-  afterDatasetsDraw(chartInstance) {
+  afterDatasetsDraw(chartInstance, _args, opts) {
     const meta = chartInstance.getDatasetMeta(0);
     const values = chartInstance.data.datasets[0].data;
     const { ctx } = chartInstance;
@@ -1154,7 +1230,11 @@ const barValueLabelsPlugin = {
     meta.data.forEach((bar, i) => {
       const v = values[i];
       if (v === null || v === undefined) return;
-      ctx.fillText(`${Math.round(v)} $`, bar.x, bar.y - 4);
+      // "~" vor dem Wert eines hochgerechneten Balkens (z.B. laufender Monat noch
+      // nicht abgeschlossen) - dieselbe Konvention wie "Prognose bis Wochenende: ~X"
+      // in Feld2 (Nutzer-Feedback 20.08.2026).
+      const prefix = i === opts?.projectedIndex ? "~" : "";
+      ctx.fillText(`${prefix}${Math.round(v)} $`, bar.x, bar.y - 4);
     });
     ctx.restore();
   },
@@ -1170,7 +1250,7 @@ function updateChart(range) {
   });
 
   let labels, datasets, chartType;
-  let weekDailyBars = null; // nur befuellt in der Wochenansicht, siehe Balkendiagramm unten
+  let sideBarChart = null; // nur in Wochen-/Monatsansicht befuellt, siehe Balkendiagramm unten
 
   if (range === "total") {
     // "Gesamt": voller Verlauf seit Beginn der Aufzeichnung, ohne Vergleichslinie.
@@ -1239,7 +1319,8 @@ function updateChart(range) {
         const vals = (arr || []).filter((v) => v !== null && v !== undefined);
         return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
       };
-      weekDailyBars = {
+      sideBarChart = {
+        title: "Tagesumsatz (diese Woche)",
         labels: cmp.dayLabels,
         values: cmp.thisWeekDailyUsd,
         readoutDayIndex,
@@ -1247,7 +1328,15 @@ function updateChart(range) {
         avgDailyUsd: latestData.avgDailyUsd,
         lastWeekAvg: avgOf(cmp.lastWeekDailyUsd),
         lastYearWeekAvg: avgOf(cmp.lastYearWeekDailyUsd),
+        projectedIndex: null,
       };
+    }
+
+    // Balkendiagramm "Monatsumsätze" (Nutzer-Feedback 20.08.2026) - analog zur
+    // Wochenansicht, aber ohne Ablesezeit-Grenze/Referenzlinien (die gibt es hier
+    // nicht), dafuer mit hochgerechnetem laufendem Monat (projectedIndex).
+    if (range === "monthly") {
+      sideBarChart = buildMonthlyBars(latestData);
     }
 
     if (cmp) {
@@ -1376,37 +1465,45 @@ function updateChart(range) {
     },
   });
 
-  // Balkendiagramm "Tagesumsatz (diese Woche)" - nur in der Wochenansicht, 2/3+1/3-
-  // Layout neben der bestehenden Linie (Nutzer-Feedback 20.08.2026: "auf einen Blick
-  // sehen, welcher Tag wie abgeschnitten hat", analog der alten Sheet-Ansicht).
+  // Balkendiagramm neben der Linie - in der Wochenansicht "Tagesumsatz (diese
+  // Woche)" (Nutzer-Feedback 20.08.2026: "auf einen Blick sehen, welcher Tag wie
+  // abgeschnitten hat"), in der Monatsansicht "Monatsumsätze (letzte 12 Monate)"
+  // (Nutzer-Feedback 20.08.2026: dieselbe 2/3+1/3-Aufteilung fuer "August").
   const dailyBarWrap = document.getElementById("dailyBarWrap");
-  if (weekDailyBars) {
+  if (sideBarChart) {
     dailyBarWrap.classList.remove("hidden");
+    document.getElementById("dailyBarTitle").textContent = sideBarChart.title || "";
     if (dailyBarChart) dailyBarChart.destroy();
     // Balken vor der Ablesezeit (noch Vorwoche) in Blau, ab der Ablesezeit in Amber -
     // dieselbe Farbsprache wie ueberall sonst im Dashboard (Amber = aktuelle Periode,
-    // Blau = Vorperiode).
-    const barColors = weekDailyBars.labels.map((_, i) =>
-      weekDailyBars.readoutDayIndex !== null && i < weekDailyBars.readoutDayIndex ? "#3355FF" : "#FF8A1F"
-    );
+    // Blau = Vorperiode). Ein hochgerechneter Balken (laufender Monat, noch nicht
+    // abgeschlossen) bekommt stattdessen ein helleres/transparentes Amber, damit er
+    // optisch klar als "noch nicht final" erkennbar ist (zusaetzlich zum "~" vor dem
+    // Wert, siehe barValueLabelsPlugin).
+    const barColors = sideBarChart.labels.map((_, i) => {
+      if (i === sideBarChart.projectedIndex) return "rgba(255, 138, 31, 0.45)";
+      return sideBarChart.readoutDayIndex !== null && i < sideBarChart.readoutDayIndex ? "#3355FF" : "#FF8A1F";
+    });
     // Etwas Kopffreiraum ueber dem hoechsten Balken, damit die $-Beschriftung
     // (barValueLabelsPlugin) nicht mit dem Kartenrand kollidiert.
     // Referenzlinien: Gesamt-Tagesdurchschnitt (Feld3), Durchschnitt Vorjahres-KW
     // (grau, wie die Vorjahres-Linie im Liniendiagramm) und Durchschnitt Vorwoche
     // (blau, wie die Vorwoche-Linie im Liniendiagramm) - Nutzer-Feedback 20.08.2026.
+    // Nur in der Wochenansicht befuellt (sideBarChart.avgDailyUsd etc. sind in der
+    // Monatsansicht null, siehe buildMonthlyBars).
     const avgLines = [
-      { value: weekDailyBars.avgDailyUsd, color: "#e7e9f7", dash: [2, 3], label: "Ø" },
-      { value: weekDailyBars.lastYearWeekAvg, color: "#9aa0c7", dash: [2, 3], label: "Ø Vorjahr" },
-      { value: weekDailyBars.lastWeekAvg, color: "#3355FF", dash: [2, 3], label: "Ø Vorwoche" },
+      { value: sideBarChart.avgDailyUsd, color: "#e7e9f7", dash: [2, 3], label: "Ø" },
+      { value: sideBarChart.lastYearWeekAvg, color: "#9aa0c7", dash: [2, 3], label: "Ø Vorjahr" },
+      { value: sideBarChart.lastWeekAvg, color: "#3355FF", dash: [2, 3], label: "Ø Vorwoche" },
     ].filter((l) => l.value !== null && l.value !== undefined);
-    const validBarValues = weekDailyBars.values.filter((v) => v !== null && v !== undefined);
+    const validBarValues = sideBarChart.values.filter((v) => v !== null && v !== undefined);
     const barMaxCandidates = [...validBarValues, ...avgLines.map((l) => l.value)];
     const barYMax = barMaxCandidates.length ? Math.max(...barMaxCandidates) * 1.25 : undefined;
     dailyBarChart = new Chart(document.getElementById("dailyBarChart"), {
       type: "bar",
       data: {
-        labels: weekDailyBars.labels,
-        datasets: [{ data: weekDailyBars.values, backgroundColor: barColors, borderRadius: 4 }],
+        labels: sideBarChart.labels,
+        datasets: [{ data: sideBarChart.values, backgroundColor: barColors, borderRadius: 4 }],
       },
       plugins: [readoutLinePlugin, barValueLabelsPlugin, avgLinePlugin],
       options: {
@@ -1414,8 +1511,9 @@ function updateChart(range) {
         maintainAspectRatio: false,
         plugins: {
           legend: { display: false },
-          readoutLine: { dayIndex: weekDailyBars.readoutDayIndex, label: weekDailyBars.readoutLabel },
+          readoutLine: { dayIndex: sideBarChart.readoutDayIndex, label: sideBarChart.readoutLabel },
           avgLine: { lines: avgLines },
+          barValueLabels: { projectedIndex: sideBarChart.projectedIndex },
         },
         scales: {
           x: { ticks: { color: "#9aa0c7", font: { size: 10 } }, grid: { display: false } },
