@@ -9,6 +9,12 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
+- **Echte Zeit-Achse in Woche-Ansicht**: die Datenpunkte im KW34-Linienchart
+  saßen bisher visuell auf 0:00 statt an der tatsächlichen Ablesezeit
+  (z.B. 11:59), was den Anschein erweckte, das Update fände um Mitternacht
+  statt. Jetzt lineare X-Achse mit Tagesbruchteil-Positionierung plus
+  orange gepunktete vertikale Linien an der täglichen Ablesezeit
+  (Tag/Monat/Jahr/Gesamt bleiben unverändert). ([18ba86c](../../commit/18ba86c))
 - **Wöchentlicher Email-Report + Branchennews-Sammlung**: montags automatisch eine
   HTML-Mail mit Wochenzusammenfassung (MailApp, kein neues Secret). Neu: täglich
   gesammelte, deutsch übersetzte Branchennews (Voicebot.ai, Synthedia, TechCrunch AI,
