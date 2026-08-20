@@ -30,6 +30,26 @@ func fmtUsdRounded(_ n: Double) -> String {
     "\(Int(n.rounded())) $"
 }
 
+/// Gerundete Zahl mit deutschem Tausenderpunkt ("16.320"), ohne Waehrungssymbol -
+/// Pendant zu fmtThousands() im HTML-Dashboard, fuer Balken-/Referenzlinien-Labels
+/// in den groesseren Jahres-/Monatsbetraegen (Nutzer-Feedback: "Achte auf
+/// Tausender-Punkte").
+private let thousandsFormatter: NumberFormatter = {
+    let f = NumberFormatter()
+    f.locale = Locale(identifier: "de_DE")
+    f.numberStyle = .decimal
+    f.maximumFractionDigits = 0
+    f.usesGroupingSeparator = true
+    return f
+}()
+func fmtThousands(_ n: Double) -> String {
+    thousandsFormatter.string(from: NSNumber(value: n.rounded())) ?? "\(Int(n.rounded()))"
+}
+/// Wie fmtThousands(), plus Einheit dahinter ("16.320 €" / "314 $").
+func fmtThousandsUnit(_ n: Double, unit: String) -> String {
+    "\(fmtThousands(n)) \(unit)"
+}
+
 /// Kleine farbige Delta-Pille ("▲ 12,3%" gruen / "▼ 4,1%" amber) - siehe Referenz-
 /// Screenshot (Home Assistant Dashboard), dort exakt dieses Muster bei den KPI-Karten.
 struct DeltaPill: View {

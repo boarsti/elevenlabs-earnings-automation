@@ -39,10 +39,13 @@ struct OverviewView: View {
                             Text("Rekord Woche: \(fmtEur(bestWeek.eur)) (\(formatReadoutDateTime(bestWeek.weekStart).prefix(5)))")
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
-                        // In EUR statt USD, zum aktuellsten Kurs umgerechnet (Nutzer-
-                        // Feedback 20.08.2026) - konsistent mit "bis jetzt ca." darueber.
-                        if let projection = computeWeekProjection(data), data.fxRateUsdEur > 0 {
-                            Text("Prognose: ~\(fmtEur(projection * data.fxRateUsdEur))")
+                        // computeWeekProjection() liefert den gesamten hochgerechneten
+                        // Wochenwert (Ist + Restbetrag) - jetzt zusaetzlich zur EUR-
+                        // Naeherung auch in $ (Nutzer-Feedback 20.08.2026: "wo schreiben
+                        // wir den [aktuellen Gesamt-Dollar-Wert] hin?").
+                        if let projection = computeWeekProjection(data) {
+                            let eurPart = data.fxRateUsdEur > 0 ? " (~\(fmtEur(projection * data.fxRateUsdEur)))" : ""
+                            Text("Prognose: ~\(fmtUsd(projection))\(eurPart)")
                                 .font(.caption2).foregroundStyle(Brand.blue)
                         }
                     }
@@ -55,6 +58,13 @@ struct OverviewView: View {
                         )
                         if let basis = avgDailyBasisLabel(data) {
                             Text(basis).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        // Ganz unten, analog zur Prognose-Zeile in "Diese Woche" (Nutzer-
+                        // Feedback 20.08.2026: hochgerechneter Tagesschnitt ueber die
+                        // volle Woche statt nur ueber die bisher vergangenen Tage).
+                        if let projection = computeWeekProjection(data) {
+                            Text("Prognose Ø/Tag (Woche): ~\(fmtUsd(projection / 7))")
+                                .font(.caption2).foregroundStyle(Brand.blue)
                         }
                     }
                 }

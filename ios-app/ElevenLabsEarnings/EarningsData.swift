@@ -25,6 +25,11 @@ struct EarningsData: Codable {
     let lastUpdated: String
     let stale: Bool
     let history: History
+    /// Branchennews (Audio/KI/Voice), von der Bruecke ueber RSS gesammelt + uebersetzt,
+    /// ergaenzt um manuell recherchierte historische Ereignisse (siehe Code.gs
+    /// fetchIndustryNews()/backfillHistoricalIndustryNews()). Optional, da aeltere
+    /// Bruecken-Antworten das Feld ggf. noch nicht liefern.
+    let industryNews: [IndustryNewsItem]?
 
     struct History: Codable {
         let daily: [DailyPoint]
@@ -69,6 +74,16 @@ struct EarningsData: Codable {
         var id: String { ts }
     }
 
+    /// Ein Branchennews-Eintrag (siehe Code.gs readIndustryNews()) - `title` ist bereits
+    /// der deutsche Titel (Uebersetzung passiert serverseitig in der Bruecke).
+    struct IndustryNewsItem: Codable, Identifiable {
+        let date: String
+        let title: String
+        let link: String
+        let source: String
+        var id: String { link }
+    }
+
     static let placeholder = EarningsData(
         readoutTimeWeekly: "",
         sinceYesterdayUsd: 0,
@@ -90,7 +105,8 @@ struct EarningsData: Codable {
         currentPeriodCurrency: "USD",
         lastUpdated: "",
         stale: true,
-        history: History(daily: [], weekly: [], monthly: [], yearly: [], intraday: [])
+        history: History(daily: [], weekly: [], monthly: [], yearly: [], intraday: []),
+        industryNews: []
     )
 }
 
