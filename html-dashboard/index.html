@@ -1311,6 +1311,34 @@ function buildYearCompare(monthly) {
   };
 }
 
+// Vertikale gepunktete Linien an den taeglichen Zeitankern (z.B. 11:59) im Wochen-
+// Liniendiagramm (Nutzer-Feedback 20.08.2026: "aktuell verwirrt das, da es so den
+// Anschein macht, dass es um 0:00 stattfindet" - die Datenpunkte liegen NICHT um
+// Mitternacht, sondern zur woechentlichen Ablesezeit). Die Punkte selbst sitzen
+// bereits an der richtigen x-Position (numerische Zeit-Achse statt Kategorie-Achse,
+// siehe updateChart) - diese Linien machen den Anker zusaetzlich explizit sichtbar.
+const dailyAnchorLinePlugin = {
+  id: "dailyAnchorLine",
+  afterDatasetsDraw(chartInstance, _args, opts) {
+    const positions = opts?.positions;
+    if (!Array.isArray(positions) || !positions.length) return;
+    const { ctx, chartArea, scales } = chartInstance;
+    ctx.save();
+    ctx.strokeStyle = "#FF8A1F";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 3]);
+    positions.forEach((x) => {
+      const px = scales.x.getPixelForValue(x);
+      if (px < chartArea.left || px > chartArea.right) return;
+      ctx.beginPath();
+      ctx.moveTo(px, chartArea.top);
+      ctx.lineTo(px, chartArea.bottom);
+      ctx.stroke();
+    });
+    ctx.restore();
+  },
+};
+
 // Zeichnet eine gestrichelte Trennlinie + Beschriftung im Tagesumsatz-Balkendiagramm
 // genau an dem Tag, an dem die aktuelle Abrechnungsperiode beginnt (Ablesezeit) - die
 // Balken davor gehoeren noch zur Vorwoche (Nutzer-Feedback 20.08.2026). Als eigenes
@@ -1400,6 +1428,16 @@ const barValueLabelsPlugin = {
   },
 };
 
+// Tagesanteil (0..1) der woechentlichen Ablesezeit, z.B. 11:59 -> ~0,499 - Basis
+// fuer die numerische Zeit-Achse im Wochen-Liniendiagramm (Nutzer-Feedback
+// 20.08.2026). Nutzt wie der Rest dieser Funktion die lokale Browser-Zeitzone
+// (praktisch: Europe/Berlin, da rein privat genutztes Dashboard).
+function computeAnchorFraction(readoutIso) {
+  if (!readoutIso) return 0;
+  const d = new Date(readoutIso);
+  return (d.getHours() + d.getMinutes() / 60) / 24;
+}
+
 function updateChart(range) {
   currentRange = range;
   if (!latestData) return;
@@ -1411,6 +1449,14 @@ function updateChart(range) {
 
   let labels, datasets, chartType;
   let sideBarChart = null; // nur in Wochen-/Monatsansicht befuellt, siehe Balkendiagramm unten
+  // Numerische Zeit-Achse statt Kategorie-Achse nur in der Wochenansicht (Nutzer-
+  // Feedback 20.08.2026) - macht sichtbar, dass die Datenpunkte an der taeglichen
+  // Ablesezeit liegen, nicht um 0:00. In Tag-/Monat-/Jahr-/Gesamt-Ansicht bleibt es
+  // bei der bisherigen, einfacheren Kategorie-Achse (dort weniger relevant/zu grobe
+  // Skala, siehe Chat 20.08.2026).
+  let weeklyTimeAxis = false;
+  let weeklyAnchorFraction = 0;
+  let dailyAnchorLines = null;
 
   if (range === "total") {
     // "Gesamt": voller Verlauf seit Beginn der Aufzeichnung, ohne Vergleichslinie.
@@ -1535,12 +1581,22 @@ function updateChart(range) {
 
     if (cmp) {
       labels = cmp.labels;
+      // Numerische Zeit-Achse nur in der Wochenansicht (Nutzer-Feedback 20.08.2026:
+      // "der Datenpunkt" liegt an der taeglichen Ablesezeit, nicht um 0:00). Jeder
+      // Punkt wandert von der Kategorie-Position i auf i + Tagesanteil der
+      // Ablesezeit - macht den Anker geometrisch sichtbar statt ihn nur zu behaupten.
+      weeklyTimeAxis = range === "weekly";
+      if (weeklyTimeAxis) {
+        weeklyAnchorFraction = computeAnchorFraction(latestData.readoutTimeWeekly);
+        dailyAnchorLines = [0, 1, 2, 3, 4, 5, 6].map((d) => d + weeklyAnchorFraction);
+      }
+      const toXY = (arr) => arr.map((v, i) => ({ x: i + weeklyAnchorFraction, y: v === null || v === undefined ? null : v }));
       // Aktuelle Periode = Amber (durchgezogen, dick), Vorperiode = klares Blau
       // (duenner, gestrichelt) - deutlich unterscheidbar (Nutzer-Feedback 18.08.2026).
       datasets = [
         {
           label: cmp.thisLabel,
-          data: cmp.thisValues,
+          data: weeklyTimeAxis ? toXY(cmp.thisValues) : cmp.thisValues,
           borderColor: "#FF8A1F",
           backgroundColor: "#FF8A1F",
           borderWidth: 3,
@@ -1555,7 +1611,7 @@ function updateChart(range) {
       if (cmp.lastValues) {
         datasets.push({
           label: cmp.lastLabel,
-          data: cmp.lastValues,
+          data: weeklyTimeAxis ? toXY(cmp.lastValues) : cmp.lastValues,
           borderColor: "#3355FF",
           backgroundColor: "#3355FF",
           borderWidth: 1.5,
@@ -1572,7 +1628,7 @@ function updateChart(range) {
       if (cmp.lastYearValues) {
         datasets.push({
           label: cmp.lastYearLabel,
-          data: cmp.lastYearValues,
+          data: weeklyTimeAxis ? toXY(cmp.lastYearValues) : cmp.lastYearValues,
           borderColor: "#9aa0c7",
           backgroundColor: "#9aa0c7",
           borderWidth: 1,
@@ -1584,7 +1640,9 @@ function updateChart(range) {
       } else if (cmp.lastYearRefValue !== null && cmp.lastYearRefValue !== undefined) {
         datasets.push({
           label: cmp.lastYearLabel,
-          data: labels.map(() => cmp.lastYearRefValue),
+          data: weeklyTimeAxis
+            ? [0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: i + weeklyAnchorFraction, y: cmp.lastYearRefValue }))
+            : labels.map(() => cmp.lastYearRefValue),
           borderColor: "#9aa0c7",
           backgroundColor: "#9aa0c7",
           borderWidth: 1,
@@ -1624,17 +1682,49 @@ function updateChart(range) {
   }
 
   if (chart) chart.destroy();
+  // X-Achse: normalerweise Kategorie-Achse (ein Slot pro Label), in der Wochenansicht
+  // stattdessen eine numerische Zeit-Achse 0..7 (siehe weeklyTimeAxis oben) - die
+  // ganzzahligen Ticks 0-6 zeigen weiterhin die gewohnten Tageslabels, die
+  // Datenpunkte selbst sitzen aber am tatsaechlichen Ablesezeit-Anker dazwischen.
+  const xScaleConfig = weeklyTimeAxis
+    ? {
+        type: "linear",
+        min: 0,
+        max: 7,
+        ticks: {
+          stepSize: 1,
+          color: "#9aa0c7",
+          callback: (value) => (Number.isInteger(value) ? labels[value] ?? "" : ""),
+        },
+        grid: { color: "rgba(148, 163, 199, 0.35)" },
+      }
+    : {
+        ticks: { maxTicksLimit: 12, color: "#9aa0c7" },
+        grid: { color: "rgba(148, 163, 199, 0.35)" },
+      };
   chart = new Chart(document.getElementById("historyChart"), {
     type: chartType,
     data: { labels, datasets },
+    plugins: [dailyAnchorLinePlugin],
     options: {
       plugins: {
         legend: { display: datasets.length > 1 },
+        dailyAnchorLine: { positions: dailyAnchorLines },
         // Saisonale Hinweise + Ferien-/Branchennews-Info-Punkte als Tooltip-
         // Zusatzzeile(n) bei markierten Punkten in der "Gesamt"-Ansicht (Nutzer-
         // Feedback 19./20.08.2026).
         tooltip: {
           callbacks: {
+            // Bei der numerischen Zeit-Achse zeigt Chart.js im Titel sonst die rohe
+            // x-Zahl (z.B. "0.499") statt des Tageslabels - hier zurueck auf den
+            // Tagesnamen mappen (Nutzer-Feedback 20.08.2026).
+            title: (items) => {
+              if (weeklyTimeAxis && items.length) {
+                const dayIdx = Math.floor(items[0].parsed.x);
+                return labels[dayIdx] ?? "";
+              }
+              return undefined;
+            },
             afterLabel: (context) => {
               const parts = [
                 currentSeasonalHints[context.dataIndex],
@@ -1652,10 +1742,7 @@ function updateChart(range) {
       responsive: true,
       maintainAspectRatio: false,
       scales: {
-        x: {
-          ticks: { maxTicksLimit: 12, color: "#9aa0c7" },
-          grid: { color: "rgba(148, 163, 199, 0.35)" },
-        },
+        x: xScaleConfig,
         y: {
           ticks: { color: "#9aa0c7" },
           grid: { color: "rgba(148, 163, 199, 0.35)" },
