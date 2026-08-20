@@ -7,6 +7,21 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-08-21
+
+- **Email-Report im Dashboard-Design + Wochenchart/Prognosen + Datenlücken-Fix**:
+  der Wochenreport (`sendWeeklyReportEmail`) übernimmt jetzt 1:1 das Dashboard-
+  Design (Dark-Mode-Farbschema, Logo, Fonts, responsives Layout), zeigt
+  Tausendertrennzeichen korrekt, enthält ein eingebettetes Balkendiagramm
+  "Tagesumsatz (diese Woche)" sowie eine live berechnete Monats- und
+  Jahresprognose. Empfänger fest auf `info@thorsten-schmidt.de`. Zusätzlich
+  behoben: `computeSummary()` zeigte kurz nach Mitternacht (bevor der
+  stündliche Collector für den neuen Tag gelaufen war) fälschlich 0,00 $/"—"
+  in "Diese Woche", "Ø pro Tag", "Kurs" und im Prognose-Aufsatz-Balken der
+  "Woche"-Ansicht (KW-Balkendiagramm) — betraf Dashboard und Email-Report
+  gleichermaßen, da beide dieselbe Funktion nutzen; fällt jetzt auf den
+  zuletzt bekannten Tages-Datensatz zurück. ([40b1c1a](../../commit/40b1c1a))
+
 ## 2026-08-20
 
 - **iOS-App auf heutigen Dashboard-Stand gebracht**: war seit 18.08.2026
