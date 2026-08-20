@@ -6,8 +6,7 @@ import Foundation
 struct EarningsData: Codable {
     let readoutTimeWeekly: String
     let sinceYesterdayUsd: Double
-    let sinceLabelKind: String // "heute" | "gestern" | "datum"
-    let sinceReferenceDate: String?
+    let sinceAnchorIso: String?
     let thisWeekUsdNet: Double
     let avgDailyUsd: Double? // null am Rollover-Tag selbst (siehe Code.gs)
     let thisWeekEur: Double
@@ -71,8 +70,7 @@ struct EarningsData: Codable {
     static let placeholder = EarningsData(
         readoutTimeWeekly: "",
         sinceYesterdayUsd: 0,
-        sinceLabelKind: "gestern",
-        sinceReferenceDate: nil,
+        sinceAnchorIso: nil,
         thisWeekUsdNet: 0,
         avgDailyUsd: nil,
         thisWeekEur: 0,
@@ -118,27 +116,37 @@ func formatReadoutDateTime(_ iso: String) -> String {
 /// Label fuer die erste Headline-Karte ("Seit heute, 11:59" / "Seit gestern, 11:59" /
 /// "Seit 15.08., 11:59") - spiegelt fmtSinceLabel() im HTML-Dashboard 1:1.
 func sinceLabel(_ data: EarningsData) -> String {
-    let timePart: String
-    if let d = parseIso(data.readoutTimeWeekly) {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "de_DE")
-        f.dateFormat = "HH:mm"
-        timePart = f.string(from: d)
-    } else {
-        timePart = ""
+    guard let anchor = data.sinceAnchorIso.flatMap(parseIso) else {
+        let timePart: String
+        if let d = parseIso(data.readoutTimeWeekly) {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "de_DE")
+            f.dateFormat = "HH:mm"
+            timePart = f.string(from: d)
+        } else {
+            timePart = ""
+        }
+        return "Seit gestern, \(timePart)"
     }
-    switch data.sinceLabelKind {
-    case "heute": return "Seit heute, \(timePart)"
-    case "gestern": return "Seit gestern, \(timePart)"
-    default:
-        guard let ref = data.sinceReferenceDate else { return "Seit gestern, \(timePart)" }
-        let inFmt = DateFormatter()
-        inFmt.dateFormat = "yyyy-MM-dd"
-        inFmt.timeZone = TimeZone(identifier: "Europe/Berlin")
-        guard let refDate = inFmt.date(from: ref) else { return "Seit gestern, \(timePart)" }
-        let outFmt = DateFormatter()
-        outFmt.locale = Locale(identifier: "de_DE")
-        outFmt.dateFormat = "dd.MM."
-        return "Seit \(outFmt.string(from: refDate)), \(timePart)"
-    }
+    let berlin = TimeZone(identifier: "Europe/Berlin")!
+    let timeFmt = DateFormatter()
+    timeFmt.locale = Locale(identifier: "de_DE")
+    timeFmt.timeZone = berlin
+    timeFmt.dateFormat = "HH:mm"
+    let timePart = timeFmt.string(from: anchor)
+
+    let dayFmt = DateFormatter()
+    dayFmt.timeZone = berlin
+    dayFmt.dateFormat = "yyyy-MM-dd"
+    let anchorKey = dayFmt.string(from: anchor)
+    let todayKey = dayFmt.string(from: Date())
+    let yesterdayKey = dayFmt.string(from: Date().addingTimeInterval(-24 * 60 * 60))
+
+    if anchorKey == todayKey { return "Seit heute, \(timePart)" }
+    if anchorKey == yesterdayKey { return "Seit gestern, \(timePart)" }
+    let outFmt = DateFormatter()
+    outFmt.locale = Locale(identifier: "de_DE")
+    outFmt.timeZone = berlin
+    outFmt.dateFormat = "dd.MM."
+    return "Seit \(outFmt.string(from: anchor)), \(timePart)"
 }

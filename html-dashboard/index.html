@@ -150,7 +150,7 @@
       <div class="max-h-96 overflow-y-auto">
         <table class="w-full text-sm">
           <thead class="muted text-left sticky top-0" style="background:var(--card-bg)">
-            <tr><th class="py-1">Woche ab</th><th>EUR</th><th>Ø/Tag</th><th>Status</th></tr>
+            <tr><th class="py-1">Woche ab</th><th>KW</th><th>EUR</th><th>Ø/Tag</th><th>Δ Vorwoche</th><th title="Wochenveränderung damals im Vorjahr, rein 2025-intern - kein Vergleich zwischen den Jahren">Δ Vorjahr (damals)</th><th>Status</th></tr>
           </thead>
           <tbody id="historyTableBody"></tbody>
         </table>
@@ -248,23 +248,47 @@ function fmtDateTime(iso) {
 }
 
 function fmtSinceLabel(data) {
-  const timePart = data.readoutTimeWeekly
-    ? new Date(data.readoutTimeWeekly).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
-    : "";
-  if (data.sinceLabelKind === "heute") return `Seit heute, ${timePart}`;
-  if (data.sinceLabelKind === "gestern") return `Seit gestern, ${timePart}`;
-  if (data.sinceReferenceDate) {
-    const d = new Date(data.sinceReferenceDate + "T00:00:00");
-    const datePart = d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
-    return `Seit ${datePart}, ${timePart}`;
+  if (!data.sinceAnchorIso) {
+    const timePart = data.readoutTimeWeekly
+      ? new Date(data.readoutTimeWeekly).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+      : "";
+    return `Seit gestern, ${timePart}`;
   }
-  return `Seit gestern, ${timePart}`;
+  const anchor = new Date(data.sinceAnchorIso);
+  const timePart = anchor.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  const dayKey = (d) => d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
+  const anchorKey = dayKey(anchor);
+  const todayKey = dayKey(new Date());
+  const yesterdayKey = dayKey(new Date(Date.now() - 24 * 60 * 60 * 1000));
+  if (anchorKey === todayKey) return `Seit heute, ${timePart}`;
+  if (anchorKey === yesterdayKey) return `Seit gestern, ${timePart}`;
+  const datePart = anchor.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" });
+  return `Seit ${datePart}, ${timePart}`;
 }
 
 function fmtPct(n) {
   if (n === null || n === undefined) return "";
   const up = n >= 0;
   return `${up ? "▲" : "▼"} ${Math.abs(n).toFixed(1)}% ggü. Vorwoche`;
+}
+
+// Konsequentes Farbschema "heiss/kalt": Orange = Anstieg, Blau = Rueckgang (passend
+// zu den Chart-Vergleichslinien Amber/Blau) - auf einen Blick erfassbar (Nutzer-
+// Feedback 19.08.2026).
+const TREND_UP_COLOR = "#FF8A1F";
+const TREND_DOWN_COLOR = "#3355FF";
+
+// ISO-Wochenschluessel ("2025-W34") inkl. korrektem ISO-Wochenjahr (kann an
+// Jahresgrenzen vom Kalenderjahr abweichen) - fuer den exakten "gleiche KW,
+// Vorjahr"-Vergleich in der Auszahlungstabelle (Nutzer-Feedback 19.08.2026).
+function isoWeekYearKey(d) {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - dayNum + 3);
+  const isoYear = date.getUTCFullYear();
+  const firstThursday = new Date(Date.UTC(isoYear, 0, 4));
+  const weekNum = 1 + Math.round(((date - firstThursday) / 86400000 - 3 + ((firstThursday.getUTCDay() + 6) % 7)) / 7);
+  return `${isoYear}-W${String(weekNum).padStart(2, "0")}`;
 }
 
 function render(data) {
@@ -315,12 +339,50 @@ function render(data) {
     : "—";
 
   const tbody = document.getElementById("historyTableBody");
-  tbody.innerHTML = [...weekly].reverse().map(w => {
+  // Index nach ISO-Wochenschluessel ("2025-W34") fuer den exakten Vorjahresvergleich
+  // "dieselbe Kalenderwoche, ein Jahr zuvor" - praeziser als eine Datums-Naeherung
+  // (Nutzer-Feedback 19.08.2026: "muss auf sich bezogen sein", also an die eigene
+  // KW gebunden statt an einen zufaellig naheliegenden Tag).
+  const weekKeyIndex = {};
+  weekly.forEach((w, i) => { weekKeyIndex[isoWeekYearKey(new Date(w.weekStart))] = i; });
+  tbody.innerHTML = [...weekly].reverse().map((w, idxRev) => {
     const paid = w.status === "Paid";
     const statusLabel = paid ? "Ausgezahlt" : w.status === "Pending" ? "Ausstehend" : (w.status || "—");
     const statusColor = paid ? "#3FBF6F" : "#B35A0A";
     const avgPerDay = w.avgPerDayEur === null || w.avgPerDayEur === undefined ? "—" : fmtEur(w.avgPerDayEur);
-    return `<tr class="border-t" style="border-color:var(--card-border)"><td class="py-1">${fmtDateTime(w.weekStart)}</td><td>${fmtEur(w.eur)}</td><td class="font-num">${avgPerDay}</td><td style="color:${statusColor}">${statusLabel}</td></tr>`;
+    // idxRev zaehlt von neu nach alt - die chronologisch VORHERIGE Woche liegt im
+    // Original-Array einen Index weiter vorne, also hier bei (length-1-idxRev-1).
+    const origIdx = weekly.length - 1 - idxRev;
+    const prevWeek = origIdx > 0 ? weekly[origIdx - 1] : null;
+    let deltaCell = "—";
+    if (prevWeek && prevWeek.eur) {
+      const pct = ((w.eur - prevWeek.eur) / prevWeek.eur) * 100;
+      const up = pct >= 0;
+      deltaCell = `<span style="color:${up ? TREND_UP_COLOR : TREND_DOWN_COLOR}">${up ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}%</span>`;
+    }
+    const weekDate = new Date(w.weekStart);
+    const kwLabel = `KW${isoWeekNumber(weekDate)}`;
+    // Δ Vorjahr (damals): KEIN Vergleich zwischen den Jahren (Nutzer-Feedback
+    // 19.08.2026: "ich will keine Jahre vergleichen, ich will Wochen vergleichen" -
+    // ein Vergleich 2026 vs. 2025 waere bei einem wachsenden Geschaeft immer positiv
+    // und damit wenig aussagekraeftig). Stattdessen rein damals-intern: wie
+    // veraenderte sich die damalige Woche gegenueber IHRER Vorwoche (beide Werte aus
+    // demselben Jahr) - zeigt das Momentum von damals, direkt vergleichbar mit der
+    // "Δ Vorwoche"-Spalte.
+    let deltaYearCell = "—";
+    const [isoYear, isoWeekPart] = isoWeekYearKey(weekDate).split("-W");
+    const lastYearKey = `${Number(isoYear) - 1}-W${isoWeekPart}`;
+    const lastYearIdx = weekKeyIndex[lastYearKey];
+    if (lastYearIdx !== undefined && lastYearIdx > 0) {
+      const lastYearWeek = weekly[lastYearIdx];
+      const lastYearPrevWeek = weekly[lastYearIdx - 1];
+      if (lastYearPrevWeek && lastYearPrevWeek.eur) {
+        const pctY = ((lastYearWeek.eur - lastYearPrevWeek.eur) / lastYearPrevWeek.eur) * 100;
+        const upY = pctY >= 0;
+        deltaYearCell = `<span style="color:${upY ? TREND_UP_COLOR : TREND_DOWN_COLOR}" title="${fmtEur(lastYearPrevWeek.eur)} → ${fmtEur(lastYearWeek.eur)} (damals KW${isoWeekPart}, ${isoYear - 1})">${upY ? "▲" : "▼"} ${Math.abs(pctY).toFixed(1)}%</span>`;
+      }
+    }
+    return `<tr class="border-t" style="border-color:var(--card-border)"><td class="py-1">${fmtDateTime(w.weekStart)}</td><td class="font-num muted">${kwLabel}</td><td>${fmtEur(w.eur)}</td><td class="font-num">${avgPerDay}</td><td class="font-num">${deltaCell}</td><td class="font-num">${deltaYearCell}</td><td style="color:${statusColor}">${statusLabel}</td></tr>`;
   }).join("");
 
   updateChart(currentRange);
@@ -346,7 +408,7 @@ function isoWeekKey(dateStr) {
 // sichtbar bei 11:59, statt erst beim ersten erfassten Punkt. Die Vortages-
 // Vergleichslinie (blau) erscheint erst, sobald ein volles Vorfenster erfasst
 // wurde (naturgemaess fruehestens am Folgetag).
-function buildDayCompare(intraday, readoutTimeWeeklyIso) {
+function buildDayCompare(intraday, readoutTimeWeeklyIso, daily) {
   if (!readoutTimeWeeklyIso) return null;
   const DAY_MS = 24 * 60 * 60 * 1000;
   const anchorMs = new Date(readoutTimeWeeklyIso).getTime();
@@ -383,10 +445,23 @@ function buildDayCompare(intraday, readoutTimeWeeklyIso) {
     });
     return arr;
   };
+  // Vorjahres-Referenzpunkt: echte Stundenwerte von vor einem Jahr existieren nicht
+  // (Intraday-Erfassung startete erst 18.08.2026) - stattdessen der damalige
+  // Tages-ENDwert als flache gepunktete Referenzlinie (Nutzer-Feedback 19.08.2026).
+  const windowDateBerlin = new Date(windowStart).toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" });
+  const lastYearDate = new Date(windowDateBerlin + "T00:00:00Z");
+  lastYearDate.setUTCDate(lastYearDate.getUTCDate() - 364);
+  const lastYearIso = lastYearDate.toISOString().slice(0, 10);
+  const lastYearEntry = (daily || []).find((d) => d.date === lastYearIso);
+
   return {
     labels,
     thisValues: bucketByOffset(thisWindow, windowStart),
     lastValues: lastWindow.length ? bucketByOffset(lastWindow, prevWindowStart) : null,
+    lastYearRefValue: lastYearEntry ? lastYearEntry.usd : null,
+    lastYearLabel: lastYearEntry
+      ? `Vorjahr (Tageswert ${lastYearIso.slice(8, 10)}.${lastYearIso.slice(5, 7)}.)`
+      : null,
     thisLabel: "Heute (ab Ablesezeit)",
     lastLabel: "Vortag (gleicher Zeitraum)",
   };
@@ -410,12 +485,21 @@ function buildWeekCompare(daily) {
     d.setUTCDate(d.getUTCDate() + i);
     return `${name} ${String(d.getUTCDate()).padStart(2, "0")}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.`;
   });
+  // Vorjahr: die Woche exakt 364 Tage (52 Wochen) vor dieser Woche - gleiche
+  // Wochentag-Ausrichtung (Montag), damit die Punkte exakt vergleichbar sind
+  // (Nutzer-Feedback 19.08.2026: "Vorjahr dagegenstellen, um Trend abzuleiten").
+  const lastYearMonday = new Date(thisWeekKey + "T00:00:00Z");
+  lastYearMonday.setUTCDate(lastYearMonday.getUTCDate() - 364);
+  const lastYearKey = lastYearMonday.toISOString().slice(0, 10);
+  const lastYearWeek = byWeek[lastYearKey] || null;
   return {
     labels,
     thisValues: dayNames.map((_, i) => thisWeek[i]?.usd ?? null),
     lastValues: dayNames.map((_, i) => lastWeek[i]?.usd ?? null),
+    lastYearValues: lastYearWeek ? dayNames.map((_, i) => lastYearWeek[i]?.usd ?? null) : null,
     thisLabel: "Diese Woche",
     lastLabel: "Vorwoche",
+    lastYearLabel: `Vorjahr (KW${isoWeekNumber(lastYearMonday)})`,
   };
 }
 
@@ -438,12 +522,19 @@ function buildMonthCompare(daily) {
     d.setUTCDate(d.getUTCDate() + i);
     return `${dayNames[d.getUTCDay()]} ${d.getUTCDate()}.${d.getUTCMonth() + 1}.`;
   });
+  // Vorjahr: derselbe Kalendermonat im Vorjahr (Nutzer-Feedback 19.08.2026).
+  const [thisMonthYear, thisMonthNum] = thisMonthKey.split("-");
+  const lastYearMonthKey = `${Number(thisMonthYear) - 1}-${thisMonthNum}`;
+  const lastYearMonth = byMonth[lastYearMonthKey] || null;
+  const monthNamesShort = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
   return {
     labels,
     thisValues: labels.map((_, i) => thisMonth[i]?.usd ?? null),
     lastValues: labels.map((_, i) => lastMonth[i]?.usd ?? null),
+    lastYearValues: lastYearMonth ? labels.map((_, i) => lastYearMonth[i]?.usd ?? null) : null,
     thisLabel: "Dieser Monat",
     lastLabel: "Vormonat",
+    lastYearLabel: `Vorjahr (${monthNamesShort[Number(thisMonthNum) - 1]})`,
   };
 }
 
@@ -502,7 +593,7 @@ function updateChart(range) {
   } else {
     const cmp =
       range === "daily"
-        ? buildDayCompare(latestData.history?.intraday ?? [], latestData.readoutTimeWeekly)
+        ? buildDayCompare(latestData.history?.intraday ?? [], latestData.readoutTimeWeekly, latestData.history?.daily ?? [])
         : range === "weekly"
         ? buildWeekCompare(latestData.history?.daily ?? [])
         : range === "monthly"
@@ -539,6 +630,35 @@ function updateChart(range) {
           tension: 0.3,
           fill: false,
           spanGaps: true,
+        });
+      }
+      // Vorjahres-Vergleichslinie: duenn, grau, fein gepunktet (Nutzer-Feedback
+      // 19.08.2026). Bei Woche/Monat ein echter Verlauf, bei "Tag" mangels
+      // stuendlicher Vorjahresdaten (Intraday-Erfassung erst seit 18.08.2026) nur
+      // eine flache Referenzlinie beim damaligen Tages-ENDwert.
+      if (cmp.lastYearValues) {
+        datasets.push({
+          label: cmp.lastYearLabel,
+          data: cmp.lastYearValues,
+          borderColor: "#9aa0c7",
+          backgroundColor: "#9aa0c7",
+          borderWidth: 1,
+          borderDash: [2, 3],
+          tension: 0.3,
+          fill: false,
+          spanGaps: true,
+        });
+      } else if (cmp.lastYearRefValue !== null && cmp.lastYearRefValue !== undefined) {
+        datasets.push({
+          label: cmp.lastYearLabel,
+          data: labels.map(() => cmp.lastYearRefValue),
+          borderColor: "#9aa0c7",
+          backgroundColor: "#9aa0c7",
+          borderWidth: 1,
+          borderDash: [2, 3],
+          pointRadius: 0,
+          tension: 0,
+          fill: false,
         });
       }
     } else {
