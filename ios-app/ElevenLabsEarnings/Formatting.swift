@@ -23,6 +23,13 @@ func fmtEur(_ n: Double?) -> String {
     return n.formatted(.currency(code: "EUR").locale(Locale(identifier: "de_DE")))
 }
 
+/// Kompakte, gerundete $-Beschriftung ("41 $") fuer Balken-/Referenzlinien-Labels im
+/// Tagesumsatz-Chart - identisch zur Rundung im HTML-Dashboard (Math.round), spart
+/// Platz gegenueber der vollen Waehrungsformatierung.
+func fmtUsdRounded(_ n: Double) -> String {
+    "\(Int(n.rounded())) $"
+}
+
 /// Kleine farbige Delta-Pille ("▲ 12,3%" gruen / "▼ 4,1%" amber) - siehe Referenz-
 /// Screenshot (Home Assistant Dashboard), dort exakt dieses Muster bei den KPI-Karten.
 struct DeltaPill: View {

@@ -33,15 +33,17 @@ struct OverviewView: View {
                         )
                         if data.fxRateUsdEur > 0 {
                             Text("bis jetzt ca. \(fmtEur(data.thisWeekUsdNet * data.fxRateUsdEur))")
-                                .font(.caption2).foregroundStyle(.secondary)
+                                .font(.caption2).foregroundStyle(Brand.amber)
                         }
                         if let bestWeek = records.bestWeek {
                             Text("Rekord Woche: \(fmtEur(bestWeek.eur)) (\(formatReadoutDateTime(bestWeek.weekStart).prefix(5)))")
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
-                        if let projection = computeWeekProjection(data) {
-                            Text("Prognose: ~\(fmtUsd(projection))")
-                                .font(.caption2).foregroundStyle(.secondary)
+                        // In EUR statt USD, zum aktuellsten Kurs umgerechnet (Nutzer-
+                        // Feedback 20.08.2026) - konsistent mit "bis jetzt ca." darueber.
+                        if let projection = computeWeekProjection(data), data.fxRateUsdEur > 0 {
+                            Text("Prognose: ~\(fmtEur(projection * data.fxRateUsdEur))")
+                                .font(.caption2).foregroundStyle(Brand.blue)
                         }
                     }
                     compactCard(title: "Ø pro Tag", value: fmtUsd(data.avgDailyUsd), border: nil) {
@@ -51,6 +53,9 @@ struct OverviewView: View {
                                 (data.avgDailyUsd != nil && data.lastWeekAvgDailyUsd != nil) ? data.avgDailyUsd! - data.lastWeekAvgDailyUsd! : nil
                             )
                         )
+                        if let basis = avgDailyBasisLabel(data) {
+                            Text(basis).font(.caption2).foregroundStyle(.secondary)
+                        }
                     }
                 }
 

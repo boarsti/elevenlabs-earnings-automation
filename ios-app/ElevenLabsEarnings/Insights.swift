@@ -121,6 +121,19 @@ func computeWeekProjection(_ data: EarningsData) -> Double? {
     return data.thisWeekUsdNet + sumEstimate
 }
 
+/// Rechenbasis fuer "Ø pro Tag" als Text ("berechnet aus 2T 5Std") - identisch zum
+/// HTML-Dashboard (Nutzer-Feedback 20.08.2026), damit der Kartenwert nicht wie ein
+/// fixer Tagesschnitt wirkt, sondern erkennbar ist, wie wenig/viel Historie bereits
+/// in die aktuelle Woche eingeflossen ist.
+func avgDailyBasisLabel(_ data: EarningsData) -> String? {
+    guard let readout = parseIso(data.readoutTimeWeekly) else { return nil }
+    let elapsed = Date().timeIntervalSince(readout)
+    guard elapsed > 0 else { return nil }
+    let days = Int(elapsed / 86400)
+    let hours = Int((elapsed.truncatingRemainder(dividingBy: 86400)) / 3600)
+    return "berechnet aus \(days)T \(hours)Std"
+}
+
 // MARK: - "Seit gestern" vs. Vorjahr
 
 struct DayVsLastYear {

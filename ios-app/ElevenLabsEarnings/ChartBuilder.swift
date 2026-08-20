@@ -157,6 +157,91 @@ func buildWeekCompare(daily: [EarningsData.DailyPoint]) -> CompareSeries? {
     )
 }
 
+// MARK: - Tagesumsatz-Balkendiagramm "diese Woche" (Nutzer-Feedback 20.08.2026)
+
+/// Daten fuer das Balkendiagramm "Tagesumsatz (diese Woche)" - Pendant zum
+/// 2/3+1/3-Layout im HTML-Dashboard. Anders als buildWeekCompare (kumulierter
+/// Wochenzaehler `usd`) nutzt dies den echten Tagesumsatz `tagesumsatzUsd` je Tag,
+/// plus zwei Referenz-Durchschnitte (Vorwoche, dieselbe KW im Vorjahr).
+struct WeekDailyBars {
+    let labels: [String]
+    let values: [Double?]
+    let readoutDayIndex: Int?
+    let readoutLabel: String
+    let avgDailyUsd: Double?
+    let lastWeekAvg: Double?
+    let lastYearWeekAvg: Double?
+}
+
+func buildWeekDailyBars(_ data: EarningsData) -> WeekDailyBars? {
+    var byWeek: [String: [EarningsData.DailyPoint]] = [:]
+    for p in data.history.daily {
+        guard let wk = isoWeekKey(p.date) else { continue }
+        byWeek[wk, default: []].append(p)
+    }
+    let weekKeys = byWeek.keys.sorted()
+    guard let thisWeekKey = weekKeys.last else { return nil }
+    let thisWeek = byWeek[thisWeekKey] ?? []
+    let dayNames = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+
+    let fmt = DateFormatter()
+    fmt.dateFormat = "yyyy-MM-dd"
+    fmt.timeZone = TimeZone(identifier: "UTC")
+    guard let mondayDate = fmt.date(from: thisWeekKey) else { return nil }
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC")!
+
+    let labels = (0..<7).map { i -> String in
+        let d = cal.date(byAdding: .day, value: i, to: mondayDate) ?? mondayDate
+        let dayNum = cal.component(.day, from: d)
+        let monthNum = cal.component(.month, from: d)
+        return "\(dayNames[i]) \(String(format: "%02d", dayNum)).\(String(format: "%02d", monthNum))."
+    }
+    let values = (0..<7).map { i -> Double? in i < thisWeek.count ? thisWeek[i].tagesumsatzUsd : nil }
+
+    let lastWeek = weekKeys.count >= 2 ? (byWeek[weekKeys[weekKeys.count - 2]] ?? []) : []
+    let lastWeekValues = (0..<7).map { i -> Double? in i < lastWeek.count ? lastWeek[i].tagesumsatzUsd : nil }
+
+    let lastYearMonday = cal.date(byAdding: .day, value: -364, to: mondayDate)
+    let lastYearWeek = lastYearMonday.flatMap { byWeek[fmt.string(from: $0)] } ?? []
+    let lastYearValues = (0..<7).map { i -> Double? in i < lastYearWeek.count ? lastYearWeek[i].tagesumsatzUsd : nil }
+
+    func avgOf(_ arr: [Double?]) -> Double? {
+        let vals = arr.compactMap { $0 }
+        return vals.isEmpty ? nil : vals.reduce(0, +) / Double(vals.count)
+    }
+
+    // Balken sind Montag-verankert, die Abrechnungsperiode beginnt aber erst mit der
+    // Ablesezeit - Tage davor gehoeren noch zur Vorwoche (siehe readoutLinePlugin im
+    // HTML-Dashboard).
+    var readoutDayIndex: Int?
+    if let readout = parseIso(data.readoutTimeWeekly) {
+        let idx = Int((readout.timeIntervalSince(mondayDate) / (24 * 60 * 60)).rounded())
+        if idx >= 0, idx <= 6 { readoutDayIndex = idx }
+    }
+    let readoutTimeLabel: String = {
+        guard let d = parseIso(data.readoutTimeWeekly) else { return "" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "de_DE")
+        f.dateFormat = "HH:mm"
+        return f.string(from: d)
+    }()
+    let readoutLabel: String = {
+        guard let idx = readoutDayIndex else { return "neue Woche" }
+        return "neue Woche ab \(dayNames[idx]), \(readoutTimeLabel)"
+    }()
+
+    return WeekDailyBars(
+        labels: labels,
+        values: values,
+        readoutDayIndex: readoutDayIndex,
+        readoutLabel: readoutLabel,
+        avgDailyUsd: data.avgDailyUsd,
+        lastWeekAvg: avgOf(lastWeekValues),
+        lastYearWeekAvg: avgOf(lastYearValues)
+    )
+}
+
 func buildMonthCompare(daily: [EarningsData.DailyPoint]) -> CompareSeries? {
     var byMonth: [String: [EarningsData.DailyPoint]] = [:]
     for p in daily {
