@@ -9,6 +9,10 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
+- **Ferienzeiten-Info-Punkte im "Gesamt"-Chart**: Ostern, Sommer, Herbst und
+  Weihnachten jeweils als grüner Punkt markiert - am kalendarisch typischen
+  Überschneidungspunkt, an dem die meisten Bundesländer gleichzeitig Ferien haben
+  (Näherung, keine exakte 16-Bundesländer-Kalenderdatenbank). ([06a6fef](../../commit/06a6fef))
 - **iOS-App auf Dashboard-Stand synchronisiert**: "bis jetzt ca." orange, "Prognose"
   blau + in EUR, Rechenbasis-Text bei "Ø pro Tag" - sowie neu ein Tagesumsatz-
   Balkendiagramm im Verlauf-Tab (bislang fehlte das komplett) mit Ablesezeit-Farb-
