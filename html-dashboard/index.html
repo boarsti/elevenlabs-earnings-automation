@@ -205,18 +205,22 @@
           <h2 class="font-display font-bold">Alle Auszahlungen</h2>
           <span id="payoutToggleLabel" class="muted text-sm font-medium">▸ anzeigen</span>
         </button>
-        <!-- Steuerlicher/unabhängiger Nachweis (Nutzer-Feedback 20.08.2026): erzeugt
-             eine herunterladbare, datierte CSV-Momentaufnahme aller Auszahlungen -
-             unabhängig von Google/ElevenLabs archivierbar. Rein clientseitig (Blob +
-             <a download>), kein Server beteiligt. Eigener Button statt verschachtelt
-             im Toggle-Button, sonst würde ein Klick beides gleichzeitig auslösen. -->
-        <button id="csvExportBtn" class="muted text-sm font-medium hover:text-white ml-3" title="Alle Auszahlungen als CSV-Datei herunterladen (für Steuerunterlagen/Backup)">⬇ CSV</button>
-        <!-- Eigene Seite statt Inline-Liste (Nutzer-Entscheidung 20.08.2026): die
-             Branchennews (violette Punkte im "Gesamt"-Chart) sind hier komplett
-             als Liste durchsuchbar/lesbar, siehe news.html. -->
-        <a href="news.html" class="muted text-sm font-medium hover:text-white ml-3" style="text-decoration:none;" title="Alle Branchennews als Liste ansehen">📰 News</a>
+        <div class="flex items-center gap-3 ml-3">
+          <!-- Tabs statt eigener Seite (Nutzer-Entscheidung 20.08.2026: "dann bleiben
+               wir auf der Seite und wechseln nicht") - News zeigen sich anstelle der
+               Auszahlungen im selben Feld, kein Seitenwechsel noetig. -->
+          <button id="tabPayoutsBtn" class="text-sm font-medium" style="color:#FF8A1F;">Auszahlungen</button>
+          <button id="tabNewsBtn" class="muted text-sm font-medium hover:text-white">📰 News</button>
+          <!-- Steuerlicher/unabhängiger Nachweis (Nutzer-Feedback 20.08.2026): erzeugt
+               eine herunterladbare, datierte CSV-Momentaufnahme aller Auszahlungen -
+               unabhängig von Google/ElevenLabs archivierbar. Rein clientseitig (Blob +
+               <a download>), kein Server beteiligt. Eigener Button statt verschachtelt
+               im Toggle-Button, sonst würde ein Klick beides gleichzeitig auslösen. -->
+          <button id="csvExportBtn" class="muted text-sm font-medium hover:text-white" title="Alle Auszahlungen als CSV-Datei herunterladen (für Steuerunterlagen/Backup)">⬇ CSV</button>
+        </div>
       </div>
       <div id="payoutContent" class="hidden mt-3">
+       <div id="payoutsView">
         <!-- Beide Tabellen scrollen unabhängig voneinander (max-h + overflow-y-auto) -
              das war bisher optisch nicht erkennbar, beide sahen wie eine durchgehende
              Fläche aus (Nutzer-Feedback 20.08.2026: "faktisch nicht zu erkennen").
@@ -240,6 +244,18 @@
             <tbody id="historyTableBody"></tbody>
           </table>
         </div>
+       </div>
+       <div id="newsView" class="hidden">
+        <p class="text-xs muted mb-1 leading-relaxed">
+          Automatisch gesammelt (täglich, RSS) und ins Deutsche übersetzt, ergänzt um
+          manuell recherchierte, quellenbelegte historische Ereignisse. Dieselben
+          Einträge erscheinen als violette Punkte im "Gesamt"-Chart - bewusst ohne
+          automatische Kausalitätsbehauptung, nur als Kontext zum selbst Einordnen.
+        </p>
+        <div class="max-h-96 overflow-y-auto rounded-lg" style="border:1px solid var(--card-border); background:rgba(0,0,0,0.15); box-shadow: inset 0 0 8px rgba(0,0,0,0.25); padding:0 8px;">
+          <div id="newsListBody"></div>
+        </div>
+       </div>
       </div>
     </section>
   </div>
@@ -935,6 +951,7 @@ function render(data) {
   }).join("");
 
   renderMonthlySummary(weekly);
+  renderNewsList(data.industryNews);
 
   updateChart(currentRange);
 }
@@ -1384,24 +1401,44 @@ const avgLinePlugin = {
     const lines = opts?.lines;
     if (!Array.isArray(lines) || !lines.length) return;
     const { ctx, chartArea, scales } = chartInstance;
-    lines.forEach((line) => {
-      if (line.value === null || line.value === undefined) return;
+    const valid = lines.filter((l) => l.value !== null && l.value !== undefined);
+    if (!valid.length) return;
+
+    // Linien selbst bleiben an ihrer echten Position (auch wenn zwei Werte fast
+    // gleich sind - das ist ja die korrekte Aussage).
+    valid.forEach((line) => {
       const y = scales.y.getPixelForValue(line.value);
-      const color = line.color || "#e7e9f7";
       ctx.save();
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = line.color || "#e7e9f7";
       ctx.lineWidth = 1;
       ctx.setLineDash(line.dash || [2, 3]);
       ctx.beginPath();
       ctx.moveTo(chartArea.left, y);
       ctx.lineTo(chartArea.right, y);
       ctx.stroke();
-      ctx.fillStyle = color;
-      ctx.font = `${opts?.fontSize || 8}px sans-serif`;
-      ctx.textAlign = "right";
-      ctx.fillText(`${line.label} ${fmtThousands(line.value)} ${line.unit || "$"}`, chartArea.right, y - 3);
       ctx.restore();
     });
+
+    // Labels bei zu geringem Abstand vertikal auseinanderziehen (Nutzer-Feedback
+    // 20.08.2026: am Do 20.08. lagen zwei Referenzlinien im Tagesumsatz-Chart so
+    // nah beieinander, dass sich die Beschriftungen unlesbar ueberlagerten) -
+    // Reihenfolge oben->unten bleibt erhalten, nur der Mindestabstand wird erzwungen.
+    const fontSize = opts?.fontSize || 8;
+    const minGap = fontSize + 4;
+    const withY = valid
+      .map((line) => ({ line, y: scales.y.getPixelForValue(line.value) - 3 }))
+      .sort((a, b) => a.y - b.y);
+    for (let i = 1; i < withY.length; i++) {
+      if (withY[i].y - withY[i - 1].y < minGap) withY[i].y = withY[i - 1].y + minGap;
+    }
+    ctx.save();
+    ctx.font = `${fontSize}px sans-serif`;
+    ctx.textAlign = "right";
+    withY.forEach(({ line, y }) => {
+      ctx.fillStyle = line.color || "#e7e9f7";
+      ctx.fillText(`${line.label} ${fmtThousands(line.value)} ${line.unit || "$"}`, chartArea.right, y);
+    });
+    ctx.restore();
   },
 };
 
@@ -1867,6 +1904,63 @@ document.getElementById("payoutToggle").addEventListener("click", () => {
   const nowHidden = content.classList.toggle("hidden");
   label.textContent = nowHidden ? "▸ anzeigen" : "▾ verbergen";
 });
+
+// Tabs "Auszahlungen"/"News" im selben Feld statt eigener Seite (Nutzer-
+// Entscheidung 20.08.2026: "dann bleiben wir auf der Seite und wechseln nicht" -
+// die zuvor gebaute news.html wurde deshalb wieder verworfen). Ein Tab-Klick
+// klappt den Bereich bei Bedarf gleich mit auf.
+function showPayoutTab(tab) {
+  const content = document.getElementById("payoutContent");
+  const label = document.getElementById("payoutToggleLabel");
+  content.classList.remove("hidden");
+  label.textContent = "▾ verbergen";
+  const isNews = tab === "news";
+  document.getElementById("payoutsView").classList.toggle("hidden", isNews);
+  document.getElementById("newsView").classList.toggle("hidden", !isNews);
+  document.getElementById("csvExportBtn").classList.toggle("hidden", isNews);
+  document.getElementById("tabPayoutsBtn").style.color = isNews ? "" : "#FF8A1F";
+  document.getElementById("tabPayoutsBtn").classList.toggle("muted", isNews);
+  document.getElementById("tabNewsBtn").style.color = isNews ? "#FF8A1F" : "";
+  document.getElementById("tabNewsBtn").classList.toggle("muted", !isNews);
+}
+document.getElementById("tabPayoutsBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  showPayoutTab("payouts");
+});
+document.getElementById("tabNewsBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  showPayoutTab("news");
+});
+
+function fmtNewsDate(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+function renderNewsList(items) {
+  const el = document.getElementById("newsListBody");
+  if (!items || !items.length) {
+    el.innerHTML = `<p class="text-sm muted py-4 text-center">Noch keine Branchennews vorhanden.</p>`;
+    return;
+  }
+  el.innerHTML = items
+    .map(
+      (n, i) => `
+    <a href="${escapeHtml(n.link)}" target="_blank" rel="noopener noreferrer"
+       class="flex items-start gap-3 py-1.5${i > 0 ? " border-t" : ""}"
+       style="text-decoration:none; color:inherit; border-color:var(--card-border);">
+      <span class="font-num text-xs muted pt-0.5" style="min-width:66px;">${fmtNewsDate(n.date)}</span>
+      <span class="flex-1 text-sm">${escapeHtml(n.title)}</span>
+      <span class="text-xs muted" style="white-space:nowrap;">${escapeHtml(n.source)}</span>
+    </a>`
+    )
+    .join("");
+}
 
 // Monatsübersicht in "Alle Auszahlungen" (Nutzer-Feedback 20.08.2026: für den
 // schnellen Überblick, z.B. beim Steuer-Nachweis "wie viel kam in Monat X rein").
