@@ -35,12 +35,27 @@ function doGet(e) {
 function computeSummary() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const status = readStatus(ss);
-  const daily = readDailyRows(ss);
+  const dailyRaw = readDailyRows(ss);
   const weekly = readWeeklyRows(ss);
   const intraday = readIntradayRows(ss);
   const lastUpdated = status.lastUpdated ? new Date(status.lastUpdated) : null;
   const stale = !lastUpdated || Date.now() - lastUpdated.getTime() > STALE_AFTER_MINUTES * 60 * 1000;
-  const todayIso = Utilities.formatDate(new Date(), "Europe/Berlin", "yyyy-MM-dd");
+  // "heute" = Abrechnungstag (11:59-zu-11:59), NICHT Kalender-Mitternacht (Nutzer-
+  // Feedback 21.08.2026: Feld3 "Ø pro Tag" fiel genau um 0:00 Uhr ab, obwohl sich erst
+  // um 11:59 etwas aendern sollte - lag daran, dass computeSummary() weiterhin die
+  // Kalender-Mitternacht nutzte, waehrend der Collector (collect.js) bereits am selben
+  // Tag auf den 11:59-Anker umgestellt wurde). Identische Logik wie billingDayInBerlin()
+  // im Collector, hier als billingDayIso() - siehe computeDailyAnchorMs() weiter unten
+  // fuer denselben Ansatz auf Millisekunden-Ebene (Feld1 "Seit gestern").
+  const todayIso = billingDayIso(status.readoutTimeWeekly);
+  // Sicherheitsfilter: verwirft Zeilen, deren Datum NACH dem aktuellen Abrechnungstag
+  // liegt - faengt z.B. eine "Geister-Zeile" ab, die der Collector VOR der Umstellung
+  // auf den 11:59-Anker faelschlich schon fuer den naechsten Kalendertag angelegt hat
+  // (Nutzer-Feedback 21.08.2026: "in KW34 optisch schon der Datenpunkt 11:59 sichtbar,
+  // obwohl die Uhrzeit noch nicht erreicht ist") - ohne diesen Filter wuerde so eine
+  // verfrueht datierte Zeile trotzdem in Charts/Balken auftauchen, weil sie ja
+  // tatsaechlich im Sheet steht.
+  const daily = dailyRaw.filter((r) => !r.Datum || r.Datum <= todayIso);
   // Faellt auf den zuletzt bekannten Tages-Datensatz zurueck, wenn fuer "heute" noch
   // keine Zeile existiert (Nutzer-Feedback 21.08.2026: Email-Report kurz nach
   // Mitternacht zeigte "Diese Woche"/"Ø pro Tag"/"Kurs" als 0,00 $/"—", weil der
@@ -318,6 +333,23 @@ function computeDailyAnchorMs(readoutMs, nowMs, dayMs) {
   const todayDate = Utilities.formatDate(new Date(nowMs), "Europe/Berlin", "yyyy-MM-dd");
   const todayAnchorMs = Utilities.parseDate(`${todayDate} ${timeOfDay}`, "Europe/Berlin", "yyyy-MM-dd HH:mm:ss").getTime();
   return nowMs >= todayAnchorMs ? todayAnchorMs : todayAnchorMs - dayMs;
+}
+
+// "Heutiger" Abrechnungstag als ISO-Datum ("YYYY-MM-DD") - identisch zu
+// billingDayInBerlin() im Collector (collector/src/collect.js): faellt auf den
+// vorherigen Kalendertag zurueck, solange die taegliche Ablesezeit noch nicht
+// erreicht ist. Nutzt computeDailyAnchorMs() (siehe oben) fuer denselben
+// Millisekunden-Anker wie Feld1 "Seit gestern" - beide Werte muessen zwingend
+// dieselbe Tagesgrenze verwenden, sonst laufen sie wieder auseinander (Nutzer-
+// Feedback 21.08.2026). Bootstrap-Fall (noch keine Ablesezeit bekannt): Kalendertag.
+function billingDayIso(readoutTimeWeeklyIso) {
+  const todayCalendar = Utilities.formatDate(new Date(), "Europe/Berlin", "yyyy-MM-dd");
+  if (!readoutTimeWeeklyIso) return todayCalendar;
+  const readoutMs = new Date(readoutTimeWeeklyIso).getTime();
+  const nowMs = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const anchorMs = computeDailyAnchorMs(readoutMs, nowMs, dayMs);
+  return Utilities.formatDate(new Date(anchorMs), "Europe/Berlin", "yyyy-MM-dd");
 }
 
 // Letzter bekannter Intraday-Messwert AM ODER VOR dem Ziel-Zeitpunkt (nicht der
