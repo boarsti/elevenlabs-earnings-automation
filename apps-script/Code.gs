@@ -128,6 +128,10 @@ function computeSummary() {
     currentPeriodCurrency: status.currentPeriodCurrency || "USD",
     lastUpdated: status.lastUpdated || "",
     stale: stale,
+    // Branchennews (Nutzer-Anforderung 20.08.2026: Marktereignisse rund um Audio/KI/
+    // ChatBots optisch in den Verlauf einfliessen lassen) - siehe fetchIndustryNews()
+    // weiter unten fuer die Sammel-Logik.
+    industryNews: readIndustryNews(ss),
     history: {
       daily: buildDailyHistoryWithBackfill(daily),
       weekly: weeklySorted,
@@ -469,4 +473,149 @@ function setupWeeklyReportTrigger() {
     );
   }
   Logger.log("Woechentlicher Report-Trigger eingerichtet: montags gegen 8 Uhr.");
+}
+
+// ============================================================================
+// Branchennews (Nutzer-Anforderung 20.08.2026: "Ereignisse im Markt, die das
+// Geschaeft AUDIO, KI, ChatBot, digitale KI Audioentwicklung ... betreffen ...
+// sinnvoll optisch hier einfliessen"). Sammelt taeglich per RSS aus kuratierten
+// Branchenquellen, schreibt neue (noch nicht bekannte) Artikel in einen eigenen
+// Sheet-Tab "IndustryNews" - die Datenbruecke liefert sie dann im JSON-Payload
+// (Feld industryNews), das Dashboard zeigt sie als Info-Punkte im "Gesamt"-Chart
+// (siehe computeNewsHints() in index.html). Bewusst KEINE automatische Kausalitaets-
+// Behauptung ("das war die Ursache") - nur Kontext zum selbst Einordnen, siehe
+// Erklaerung im Chat vom 20.08.2026 (bei wenigen Datenpunkten pro Woche waere eine
+// automatische Korrelationsaussage nicht seriös).
+//
+// Voicebot.ai und Synthedia sind bereits eng auf Voice-/Audio-KI fokussiert (kein
+// Stichwort-Filter noetig, jeder Artikel ist relevant). TechCrunch/VentureBeat AI
+// sind breiter (alle KI-Themen) - dort filterKeywords, damit nur wirklich
+// einschlaegige Artikel landen und der Chart nicht mit generischen KI-News zugemuellt
+// wird. Liste laufend pflegen/erweitern, falls neue relevante Quellen dazukommen.
+// ============================================================================
+const NEWS_RSS_FEEDS = [
+  { name: "Voicebot.ai", url: "https://voicebot.ai/feed/", filterKeywords: null },
+  { name: "Synthedia", url: "https://synthedia.substack.com/feed", filterKeywords: null },
+  {
+    name: "TechCrunch AI",
+    url: "https://techcrunch.com/category/artificial-intelligence/feed/",
+    filterKeywords: ["voice", "audio", "speech", "elevenlabs", "chatbot", "text-to-speech", "tts", "podcast"],
+  },
+  {
+    name: "VentureBeat AI",
+    url: "https://venturebeat.com/category/ai/feed/",
+    filterKeywords: ["voice", "audio", "speech", "elevenlabs", "chatbot", "text-to-speech", "tts", "podcast"],
+  },
+];
+const NEWS_MAX_ITEMS_PER_FEED = 8;
+
+// Minimaler RSS-2.0-Parser (title/link/pubDate je <item>) ueber XmlService -
+// alle vier obigen Feeds liefern Standard-RSS-2.0, daher reicht dieser eine
+// Parser (kein Atom-Support noetig).
+function parseRssFeed(xmlText, sourceName) {
+  const items = [];
+  try {
+    const doc = XmlService.parse(xmlText);
+    const channel = doc.getRootElement().getChild("channel");
+    if (!channel) return items;
+    channel.getChildren("item").forEach((item) => {
+      const title = (item.getChildText("title") || "").trim();
+      const link = (item.getChildText("link") || "").trim();
+      const pubDateRaw = item.getChildText("pubDate") || "";
+      const pubDate = pubDateRaw ? new Date(pubDateRaw) : new Date();
+      if (title && link) items.push({ title, link, pubDate, source: sourceName });
+    });
+  } catch (e) {
+    Logger.log(`RSS-Parse-Fehler (${sourceName}): ${e}`);
+  }
+  return items;
+}
+
+// Taeglich per Trigger (siehe setupIndustryNewsTrigger unten): ruft alle
+// NEWS_RSS_FEEDS ab, filtert nach Stichwoertern (falls konfiguriert) und haengt
+// nur wirklich NEUE Artikel an (Dedupe ueber den Link) - kein doppelter Eintrag
+// bei jedem taeglichen Lauf.
+// Uebersetzt einen Artikel-Titel per Apps Script LanguageApp (eingebauter Dienst,
+// kein extra Secret/API-Key noetig) von Englisch nach Deutsch - alle vier Quellen
+// sind englischsprachig, das Dashboard ist aber komplett auf Deutsch (Nutzer-
+// Anforderung 20.08.2026: "News aus der Branche muessen auf Deutsch uebersetzt
+// werden"). Faellt bei Fehlern auf den Original-Titel zurueck statt die ganze
+// Sammlung abzubrechen.
+function translateToGerman(text) {
+  try {
+    return LanguageApp.translate(text, "en", "de");
+  } catch (e) {
+    Logger.log(`Uebersetzung fehlgeschlagen ("${text}"): ${e}`);
+    return text;
+  }
+}
+
+function fetchIndustryNews() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName("IndustryNews");
+  if (!sheet) {
+    sheet = ss.insertSheet("IndustryNews");
+    sheet.appendRow(["Datum", "Titel (DE)", "Titel (Original)", "Link", "Quelle"]);
+  }
+  const existingLinks = new Set(sheet.getDataRange().getValues().slice(1).map((r) => r[3]));
+  const newRows = [];
+  NEWS_RSS_FEEDS.forEach((feed) => {
+    let xml;
+    try {
+      const response = UrlFetchApp.fetch(feed.url, { muteHttpExceptions: true });
+      if (response.getResponseCode() !== 200) {
+        Logger.log(`RSS-Abruf fehlgeschlagen (${feed.name}): HTTP ${response.getResponseCode()}`);
+        return;
+      }
+      xml = response.getContentText();
+    } catch (e) {
+      Logger.log(`RSS-Abruf-Fehler (${feed.name}): ${e}`);
+      return;
+    }
+    const items = parseRssFeed(xml, feed.name).slice(0, NEWS_MAX_ITEMS_PER_FEED);
+    items.forEach((it) => {
+      if (existingLinks.has(it.link)) return;
+      if (feed.filterKeywords) {
+        const lowerTitle = it.title.toLowerCase();
+        if (!feed.filterKeywords.some((kw) => lowerTitle.includes(kw))) return;
+      }
+      newRows.push([it.pubDate, translateToGerman(it.title), it.title, it.link, it.source]);
+      existingLinks.add(it.link);
+    });
+  });
+  if (newRows.length) {
+    sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, 5).setValues(newRows);
+  }
+  Logger.log(`Branchennews: ${newRows.length} neue Artikel hinzugefuegt.`);
+}
+
+// Liest den "IndustryNews"-Tab fuer den JSON-Payload - neueste zuerst, auf 200
+// Eintraege gedeckelt (mehr braucht das Dashboard nicht). Liefert den deutschen
+// Titel (Spalte 2); der englische Original-Titel bleibt nur im Sheet als Referenz,
+// falls die Uebersetzung mal daneben liegt.
+function readIndustryNews(ss) {
+  const sheet = ss.getSheetByName("IndustryNews");
+  if (!sheet) return [];
+  const rows = sheet.getDataRange().getValues().slice(1);
+  return rows
+    .map((r) => ({
+      date: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
+      title: r[1],
+      link: r[3],
+      source: r[4],
+    }))
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .slice(0, 200);
+}
+
+// EINMALIG von Hand ausfuehren (wie setupWeeklyReportTrigger oben) - richtet den
+// taeglichen Branchennews-Abruf ein. Braucht KEINE neue Google-Berechtigung (nutzt
+// dieselben bereits erteilten Scopes fuer UrlFetchApp/ScriptApp/SpreadsheetApp).
+function setupIndustryNewsTrigger() {
+  ScriptApp.getProjectTriggers().forEach((t) => {
+    if (t.getHandlerFunction() === "fetchIndustryNews") ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger("fetchIndustryNews").timeBased().everyDays(1).atHour(6).create();
+  Logger.log("Taeglicher Branchennews-Trigger eingerichtet (ca. 6 Uhr).");
+  fetchIndustryNews(); // Direkt einen ersten Durchlauf ausfuehren statt bis morgen zu warten.
 }

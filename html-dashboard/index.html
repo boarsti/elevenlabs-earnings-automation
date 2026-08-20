@@ -213,8 +213,13 @@
         <button id="csvExportBtn" class="muted text-sm font-medium hover:text-white ml-3" title="Alle Auszahlungen als CSV-Datei herunterladen (für Steuerunterlagen/Backup)">⬇ CSV</button>
       </div>
       <div id="payoutContent" class="hidden mt-3">
-        <p class="text-xs muted mb-1 font-medium">Monatsübersicht</p>
-        <div class="max-h-48 overflow-y-auto mb-4">
+        <!-- Beide Tabellen scrollen unabhängig voneinander (max-h + overflow-y-auto) -
+             das war bisher optisch nicht erkennbar, beide sahen wie eine durchgehende
+             Fläche aus (Nutzer-Feedback 20.08.2026: "faktisch nicht zu erkennen").
+             Jetzt jede in einer eigenen, sichtbar abgesetzten (eingesenkten) Box mit
+             Rahmen, damit klar ist: das sind zwei getrennte Scroll-Bereiche. -->
+        <p class="text-xs muted mb-1 font-medium">Monatsübersicht <span class="opacity-60">(scrollbar)</span></p>
+        <div class="max-h-48 overflow-y-auto mb-4 rounded-lg" style="border:1px solid var(--card-border); background:rgba(0,0,0,0.15); box-shadow: inset 0 0 8px rgba(0,0,0,0.25); padding:0 8px;">
           <table class="w-full text-sm">
             <thead class="muted text-left sticky top-0" style="background:var(--card-bg)">
               <tr><th class="py-1">Monat</th><th>Auszahlungen</th><th>Summe EUR</th><th>Ø/Woche</th><th>Δ Vormonat</th></tr>
@@ -222,8 +227,8 @@
             <tbody id="monthlySummaryBody"></tbody>
           </table>
         </div>
-        <p class="text-xs muted mb-1 font-medium">Einzelne Wochen</p>
-        <div class="max-h-96 overflow-y-auto">
+        <p class="text-xs muted mb-1 font-medium">Einzelne Wochen <span class="opacity-60">(scrollbar)</span></p>
+        <div class="max-h-96 overflow-y-auto rounded-lg" style="border:1px solid var(--card-border); background:rgba(0,0,0,0.15); box-shadow: inset 0 0 8px rgba(0,0,0,0.25); padding:0 8px;">
           <table class="w-full text-sm">
             <thead class="muted text-left sticky top-0" style="background:var(--card-bg)">
               <tr><th class="py-1">Woche ab</th><th>KW</th><th>EUR</th><th>Ø/Tag</th><th>Δ Vorwoche</th><th title="Wochenveränderung damals im Vorjahr, rein 2025-intern - kein Vergleich zwischen den Jahren">Δ Vorjahr (damals)</th><th>Status</th></tr>
@@ -301,6 +306,7 @@ let dailyBarChart;
 let latestData = null;
 let currentSeasonalHints = {}; // dataIndex -> Hinweistext, nur in der "Gesamt"-Ansicht befuellt
 let currentHolidayHints = {}; // dataIndex -> Ferien-Hinweistext, nur in der "Gesamt"-Ansicht befuellt
+let currentNewsHints = {}; // dataIndex -> Branchennews-Hinweistext, nur in der "Gesamt"-Ansicht befuellt
 
 async function fetchData() {
   const url = `${BRIDGE_URL}?token=${encodeURIComponent(BRIDGE_TOKEN)}`;
@@ -324,6 +330,11 @@ async function triggerCollector() {
 const deNumberFmt = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function fmtUsd(n) { return `${deNumberFmt.format(Number(n ?? 0))} $`; }
 function fmtEur(n) { return `${deNumberFmt.format(Number(n ?? 0))} €`; }
+// Gerundete Ganzzahl mit deutschem Tausenderpunkt ("16.320" statt "16320") - fuer
+// die kompakten Balken-/Referenzlinien-Beschriftungen im Verlauf-Chart (Nutzer-
+// Feedback 20.08.2026: "auch hier an den Tausender-Punkt denken").
+const deIntFmt = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
+function fmtThousands(n) { return deIntFmt.format(Math.round(n)); }
 function fmtDateTime(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -554,6 +565,31 @@ function computeHolidayHints(series) {
       const label = `${peak.icon} ${peak.label}`;
       hints[idx] = hints[idx] ? `${hints[idx]} · ${label}` : label;
     });
+  });
+  return hints;
+}
+
+// Branchennews-Info-Punkte im "Gesamt"-Chart (Nutzer-Anforderung 20.08.2026:
+// "Ereignisse im Markt, die das Geschaeft AUDIO, KI, ChatBot, digitale KI
+// Audioentwicklung betreffen, sinnvoll optisch hier einfliessen lassen"). Ordnet
+// jeden Branchenartikel (data.industryNews, von der Bruecke ueber RSS gesammelt,
+// siehe Code.gs fetchIndustryNews()) der Woche zu, in die sein Datum faellt -
+// mehrere Artikel in derselben Woche werden zu einem Hinweis zusammengefasst.
+// Bewusst nur Kontext-Anzeige, KEINE automatische Kausalitaets-Behauptung (siehe
+// Chat-Erklaerung 20.08.2026: bei so wenigen Wochendatenpunkten waere eine
+// automatische "das war die Ursache"-Aussage statistisch nicht seriös).
+function computeNewsHints(series, industryNews) {
+  const hints = {};
+  if (!series.length || !industryNews || !industryNews.length) return hints;
+  series.forEach((w, idx) => {
+    const weekStartMs = new Date(w.weekStart).getTime();
+    const weekEndMs = weekStartMs + 7 * 24 * 60 * 60 * 1000;
+    const matches = industryNews.filter((n) => {
+      const t = new Date(n.date).getTime();
+      return t >= weekStartMs && t < weekEndMs;
+    });
+    if (!matches.length) return;
+    hints[idx] = matches.map((m) => `📰 ${m.title} (${m.source})`).join("\n");
   });
   return hints;
 }
@@ -1202,6 +1238,7 @@ function buildYearlyBars(data) {
   const yearly = data.history?.yearly ?? [];
   if (!yearly.length) return null;
   const currentYear = String(new Date().getFullYear());
+  const currentYearIdx = yearly.findIndex((y) => y.year === currentYear);
   const labels = yearly.map((y) => y.year);
   const values = yearly.map((y) => (y.year === currentYear ? data.thisYearEur : y.eur));
 
@@ -1216,6 +1253,13 @@ function buildYearlyBars(data) {
   // computeMonthProjection - hier geht es direkt um den offiziellen EUR-Jahreswert,
   // ohne 300+ Tage einzeln mit dem aktuellen FX-Kurs hochzurechnen.
   const yearProjection = data.thisYearEur * (daysInYear / daysElapsed);
+  // Prognose zusaetzlich als transparenter Balken-Aufsatz sichtbar (Nutzer-Feedback
+  // 20.08.2026: "aehnlich wie im Monat August") - gestapelt ueber dem echten
+  // aktuellen Balken (siehe Chart-Aufbau unten: 2. Dataset + stacked scales), nicht
+  // nur als Linie. Nur beim laufenden Jahr befuellt, sonst ueberall null.
+  const projectionRemainder = yearly.map((yr, i) =>
+    i === currentYearIdx ? Math.max(0, yearProjection - data.thisYearEur) : null
+  );
 
   // "Vorjahr gesamt" bewusst NICHT als eigene Referenzlinie - der Wert ist immer
   // exakt identisch zur Hoehe des Vorjahres-Balkens direkt daneben (jedes Jahr hat
@@ -1224,7 +1268,9 @@ function buildYearlyBars(data) {
   // Zahlen nicht gut lesbar"). Der Balkenvergleich selbst deckt das bereits ab.
   const referenceLines = [];
   if (data.lastYearEurSamePeriod !== null && data.lastYearEurSamePeriod !== undefined) {
-    referenceLines.push({ value: data.lastYearEurSamePeriod, color: "#9aa0c7", dash: [2, 3], label: "Vorjahr bis heute", unit: "€" });
+    // Click-Blau statt Hellgrau (Nutzer-Feedback 20.08.2026: "auf Orange praktisch
+    // nicht sichtbar") - diese Linie liegt tief, meist ueber dem Balken selbst.
+    referenceLines.push({ value: data.lastYearEurSamePeriod, color: "#3355FF", dash: [2, 3], label: "Vorjahr bis heute", unit: "€" });
   }
   referenceLines.push({ value: yearProjection, color: "#e7e9f7", dash: [2, 3], label: "~Prognose", unit: "€" });
 
@@ -1232,8 +1278,10 @@ function buildYearlyBars(data) {
     title: "Jahresvergleich",
     labels,
     values,
+    projectionRemainder,
     unit: "€",
     fontSize: 12,
+    lineFontSize: 9,
     readoutDayIndex: null,
     readoutLabel: "",
     projectedIndex: null,
@@ -1319,7 +1367,7 @@ const avgLinePlugin = {
       ctx.fillStyle = color;
       ctx.font = `${opts?.fontSize || 8}px sans-serif`;
       ctx.textAlign = "right";
-      ctx.fillText(`${line.label} ${Math.round(line.value)} ${line.unit || "$"}`, chartArea.right, y - 3);
+      ctx.fillText(`${line.label} ${fmtThousands(line.value)} ${line.unit || "$"}`, chartArea.right, y - 3);
       ctx.restore();
     });
   },
@@ -1346,7 +1394,7 @@ const barValueLabelsPlugin = {
       // nicht abgeschlossen) - dieselbe Konvention wie "Prognose bis Wochenende: ~X"
       // in Feld2 (Nutzer-Feedback 20.08.2026).
       const prefix = i === opts?.projectedIndex ? "~" : "";
-      ctx.fillText(`${prefix}${Math.round(v)} ${unit}`, bar.x, bar.y - 4);
+      ctx.fillText(`${prefix}${fmtThousands(v)} ${unit}`, bar.x, bar.y - 4);
     });
     ctx.restore();
   },
@@ -1374,21 +1422,21 @@ function updateChart(range) {
     });
     currentSeasonalHints = computeSeasonalDips(series);
     currentHolidayHints = computeHolidayHints(series);
-    // Ferien-Info-Punkte (gruen) sind ein eigenes, drittes Punkt-Aussehen neben dem
-    // Normalfall (Orange, klein) und den saisonalen Einbruch-Hinweisen (Blau, gross)
-    // - Einbrueche haben Vorrang, falls beides auf dieselbe Woche faellt.
+    currentNewsHints = computeNewsHints(series, latestData.industryNews);
+    // Vier Punkt-Aussehen im "Gesamt"-Chart, in dieser Prioritaet bei Ueberschneidung:
+    // saisonaler Einbruch (Blau, gross) > Branchennews (Lila) > Ferien (Gruen) >
+    // Normalfall (Orange, klein). News vor Ferien, weil News inhaltlich konkreter/
+    // interessanter sind als ein wiederkehrender Kalender-Hinweis.
+    const pointKind = (i) => (currentSeasonalHints[i] ? "dip" : currentNewsHints[i] ? "news" : currentHolidayHints[i] ? "holiday" : "normal");
+    const pointColor = { dip: "#3355FF", news: "#a855f7", holiday: "#3FBF6F", normal: "#FF8A1F" };
     datasets = [
       {
         data: series.map((p) => p.eur ?? 0),
         borderColor: "#FF8A1F",
-        backgroundColor: series.map((_, i) =>
-          currentSeasonalHints[i] ? "#3355FF" : currentHolidayHints[i] ? "#3FBF6F" : "#FF8A1F"
-        ),
-        pointRadius: series.map((_, i) => (currentSeasonalHints[i] ? 5 : currentHolidayHints[i] ? 4 : 2)),
-        pointBorderColor: series.map((_, i) =>
-          currentSeasonalHints[i] || currentHolidayHints[i] ? "#ffffff" : "#FF8A1F"
-        ),
-        pointBorderWidth: series.map((_, i) => (currentSeasonalHints[i] || currentHolidayHints[i] ? 2 : 0)),
+        backgroundColor: series.map((_, i) => pointColor[pointKind(i)]),
+        pointRadius: series.map((_, i) => (pointKind(i) === "normal" ? 2 : pointKind(i) === "dip" ? 5 : 4)),
+        pointBorderColor: series.map((_, i) => (pointKind(i) === "normal" ? "#FF8A1F" : "#ffffff")),
+        pointBorderWidth: series.map((_, i) => (pointKind(i) === "normal" ? 0 : 2)),
         borderWidth: 2,
         tension: 0.3,
         fill: false,
@@ -1398,6 +1446,7 @@ function updateChart(range) {
   } else {
     currentSeasonalHints = {};
     currentHolidayHints = {};
+    currentNewsHints = {};
     const cmp =
       range === "daily"
         ? buildDayCompare(latestData.history?.intraday ?? [], latestData.readoutTimeWeekly, latestData.history?.daily ?? [])
@@ -1581,13 +1630,18 @@ function updateChart(range) {
     options: {
       plugins: {
         legend: { display: datasets.length > 1 },
-        // Saisonale Hinweise + Ferien-Info-Punkte als Tooltip-Zusatzzeile(n) bei
-        // markierten Punkten in der "Gesamt"-Ansicht (Nutzer-Feedback 19./20.08.2026).
+        // Saisonale Hinweise + Ferien-/Branchennews-Info-Punkte als Tooltip-
+        // Zusatzzeile(n) bei markierten Punkten in der "Gesamt"-Ansicht (Nutzer-
+        // Feedback 19./20.08.2026).
         tooltip: {
           callbacks: {
             afterLabel: (context) => {
-              const parts = [currentSeasonalHints[context.dataIndex], currentHolidayHints[context.dataIndex]].filter(Boolean);
-              return parts.length ? parts : undefined;
+              const parts = [
+                currentSeasonalHints[context.dataIndex],
+                currentNewsHints[context.dataIndex],
+                currentHolidayHints[context.dataIndex],
+              ].filter(Boolean);
+              return parts.length ? parts.join("\n").split("\n") : undefined;
             },
           },
         },
@@ -1639,17 +1693,29 @@ function updateChart(range) {
     // Referenzlinien kommen direkt vom jeweiligen build*Bars() (leeres Array, wenn
     // fuer diese Ansicht keine vorgesehen sind, z.B. Wochenerloese).
     const refLines = (sideBarChart.referenceLines || []).filter((l) => l.value !== null && l.value !== undefined);
-    // Etwas Kopffreiraum ueber dem hoechsten Balken, damit die Wert-Beschriftung
-    // (barValueLabelsPlugin) nicht mit dem Kartenrand kollidiert.
-    const validBarValues = sideBarChart.values.filter((v) => v !== null && v !== undefined);
-    const barMaxCandidates = [...validBarValues, ...refLines.map((l) => l.value)];
+    // Prognose als transparenter Balken-Aufsatz auf dem echten Balken (Nutzer-
+    // Feedback 20.08.2026: "aehnlich wie im Monat August", nur mit sichtbarem
+    // Ist-Wert darunter statt nur dem Prognose-Wert) - ein 2. gestapeltes Dataset,
+    // das bei allen anderen Balken/Ansichten leer bleibt (kein Effekt dort).
+    const hasProjectionOverlay = Array.isArray(sideBarChart.projectionRemainder) &&
+      sideBarChart.projectionRemainder.some((v) => v !== null && v !== undefined);
+    const datasets = [{ data: sideBarChart.values, backgroundColor: barColors, borderRadius: 4, stack: "bar" }];
+    if (hasProjectionOverlay) {
+      datasets.push({
+        data: sideBarChart.projectionRemainder,
+        backgroundColor: "rgba(255, 138, 31, 0.3)",
+        borderRadius: 4,
+        stack: "bar",
+      });
+    }
+    // Etwas Kopffreiraum ueber dem hoechsten Balken (inkl. Prognose-Aufsatz), damit
+    // die Wert-Beschriftung (barValueLabelsPlugin) nicht mit dem Kartenrand kollidiert.
+    const stackedTotals = sideBarChart.values.map((v, i) => (v ?? 0) + (sideBarChart.projectionRemainder?.[i] ?? 0));
+    const barMaxCandidates = [...stackedTotals, ...refLines.map((l) => l.value)];
     const barYMax = barMaxCandidates.length ? Math.max(...barMaxCandidates) * 1.25 : undefined;
     dailyBarChart = new Chart(document.getElementById("dailyBarChart"), {
       type: "bar",
-      data: {
-        labels: sideBarChart.labels,
-        datasets: [{ data: sideBarChart.values, backgroundColor: barColors, borderRadius: 4 }],
-      },
+      data: { labels: sideBarChart.labels, datasets },
       plugins: [readoutLinePlugin, barValueLabelsPlugin, avgLinePlugin],
       options: {
         responsive: true,
@@ -1657,7 +1723,7 @@ function updateChart(range) {
         plugins: {
           legend: { display: false },
           readoutLine: { dayIndex: sideBarChart.readoutDayIndex, label: sideBarChart.readoutLabel },
-          avgLine: { lines: refLines, fontSize: sideBarChart.fontSize },
+          avgLine: { lines: refLines, fontSize: sideBarChart.lineFontSize || sideBarChart.fontSize },
           barValueLabels: { projectedIndex: sideBarChart.projectedIndex, unit, fontSize: sideBarChart.fontSize },
         },
         scales: {
@@ -1665,8 +1731,11 @@ function updateChart(range) {
           // in der X-Achse ist nicht gut") - bei vielen Balken (Woche/Monat) laesst
           // Chart.js dafuer automatisch einzelne Beschriftungen aus (autoSkip), statt
           // sie schraeg zu quetschen.
-          x: { ticks: { color: "#9aa0c7", font: { size: 10 }, maxRotation: 0, autoSkip: true }, grid: { display: false } },
-          y: { suggestedMax: barYMax, ticks: { color: "#9aa0c7" }, grid: { color: "rgba(148, 163, 199, 0.35)" } },
+          // stacked:true noetig fuer den Prognose-Balken-Aufsatz (2. Dataset) im
+          // Jahresvergleich - bei nur einem Dataset (alle anderen Ansichten) ohne
+          // Effekt, daher hier fuer alle Balkendiagramme gesetzt statt bedingt.
+          x: { stacked: true, ticks: { color: "#9aa0c7", font: { size: 10 }, maxRotation: 0, autoSkip: true }, grid: { display: false } },
+          y: { stacked: true, suggestedMax: barYMax, ticks: { color: "#9aa0c7" }, grid: { color: "rgba(148, 163, 199, 0.35)" } },
         },
       },
     });
