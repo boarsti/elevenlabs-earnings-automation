@@ -9,6 +9,11 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
+- **Lesbarkeit + Pfeil-Navigation in Balkendiagrammen**: größere Schrift und
+  entrümpelter Jahresvergleich, Monatsansicht zeigt jetzt 13 statt 12 Balken
+  (Vorjahresmonat direkt vergleichbar) mit optimierter Achsenbeschriftung, neue
+  "◂"/"▸"-Pfeile zum Durchblättern der Historie in Tag-/Woche-/Monatsansicht.
+  ([c77631f](../../commit/c77631f))
 - **Balkendiagramme neu sortiert**: Tagesumsatz-Balken (7 Tage, Ablesezeit-Grenze)
   zog von "Woche" nach "Tag" um. Neu: "Woche" zeigt Wochenerlöse der letzten 12
   Wochen, "Jahr" zeigt einen Jahresvergleich (1/4 Breite) mit Vorjahr-bis-heute/
