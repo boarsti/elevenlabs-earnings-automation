@@ -1,5 +1,18 @@
 # ElevenLabs Einnahmen App — Projektregeln
 
+## 🇩🇪 Kommunikationssprache — IMMER Deutsch
+
+**Nutzer-Feedback (20.08.2026):** Nach Kontext-Zusammenfassungen/Kompaktierung
+("Terminal-Zusammenfassungen") ist die Kommunikation mehrfach unbeabsichtigt auf
+Englisch umgesprungen. Das darf nicht passieren, auch nicht zwischendurch bei
+Status-Updates oder Tool-Kommentaren.
+
+**Deshalb: in diesem Repo IMMER auf Deutsch kommunizieren** - alle Chat-Antworten,
+Status-Updates und Zwischenkommentare, ausnahmslos und dauerhaft, auch nach einem
+Neustart des Chats oder einer Kontext-Kompaktierung mitten in der Session. Englisch
+nur dort, wo es fachlich zwingend ist (z.B. Code, Variablennamen, Terminal-Befehle
+selbst).
+
 ## ⚠️ Git-Sicherheit — VOR JEDER destruktiven Git-Operation lesen
 
 **Vorfall (19.08.2026):** Ein `git-filter-repo --force`-Lauf (zum Entfernen privater
