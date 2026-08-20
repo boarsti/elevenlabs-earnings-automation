@@ -9,6 +9,11 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-20
 
+- **Feinschliff Wochen-Prognose**: Tooltip auf dem Prognose-Aufsatz im
+  Balkendiagramm zeigte nur den Restbetrag statt der Gesamtsumme ("Prognose
+  gesamt: ~314 $" statt nur "152,24"). Feld3-Prognose wandert ganz nach
+  unten (analog Feld2). "◂"/"▸"-Pfeile über den Balkendiagrammen vergrößert.
+  ([4c4ec43](../../commit/4c4ec43))
 - **Wochen-Prognose sichtbar gemacht (Balken + Feld2/Feld3)**: der laufende
   Wochen-Balken im "Woche"-Balkendiagramm zeigt jetzt einen transparenten
   Prognose-Aufsatz (wie in der Jahresansicht). Feld2 "Diese Woche" zeigt die
