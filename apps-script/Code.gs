@@ -521,6 +521,8 @@ function sendWeeklyReportEmail() {
   const recipient = "info@thorsten-schmidt.de";
   const weekly = data.history.weekly || [];
   const latest = weekly.length ? weekly[weekly.length - 1] : null;
+  const previousWeekPayout = weekly.length >= 2 ? weekly[weekly.length - 2] : null;
+  const weekEurDelta = latest && previousWeekPayout ? latest.eur - previousWeekPayout.eur : null;
 
   // Nutzer-Feedback 20.08.2026 (2. Runde): "die Tausender Punkte fehlen" - toFixed()
   // liefert keine Tausendertrennzeichen, Intl.NumberFormat("de-DE", ...) dagegen
@@ -529,8 +531,14 @@ function sendWeeklyReportEmail() {
   const deNumberFmtGs = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtEurGs = (n) => (n === null || n === undefined ? "—" : `${deNumberFmtGs.format(Number(n))} €`);
   const fmtUsdGs = (n) => (n === null || n === undefined ? "—" : `${deNumberFmtGs.format(Number(n))} $`);
-  const fmtPctGs = (n) => (n === null || n === undefined ? "—" : `${n >= 0 ? "▲" : "▼"} ${Math.abs(n).toFixed(1)}%`);
   const pctColor = (n) => (n === null || n === undefined ? EMAIL_COLOR_MUTED : n >= 0 ? EMAIL_COLOR_TREND_UP : EMAIL_COLOR_TREND_DOWN);
+  // Nutzer-Feedback 21.08.2026: "— ggü. Vorwoche" unter der EUR-Abrechnung war leer/
+  // falsch - data.thisWeekVsLastWeekPct vergleicht intern den USD-TAGESUMSATZ-Trend
+  // (haeufig null), nicht die hier gezeigte EUR-AUSZAHLUNG. Stattdessen direkt aus den
+  // Auszahlungszeilen (weekly[]) den echten +/- EUR-Betrag zur Vorwoche berechnen -
+  // das ist immer verfuegbar, sobald es 2 Auszahlungen gibt, und exakt der Vergleich,
+  // den das Feld tatsaechlich zeigen soll.
+  const fmtEurDeltaGs = (n) => (n === null || n === undefined ? "—" : `${n >= 0 ? "▲ +" : "▼ −"}${deNumberFmtGs.format(Math.abs(n))} €`);
 
   const dailyHistory = data.history.daily || [];
   const monthProjectionUsd = computeMonthProjectionGs(dailyHistory, new Date().getFullYear(), new Date().getMonth() + 1);
@@ -587,7 +595,7 @@ function sendWeeklyReportEmail() {
       <div style="background:${EMAIL_COLOR_CARD_BG};border:1px solid ${EMAIL_COLOR_CARD_BORDER};border-radius:10px;padding:16px;text-align:center;margin-bottom:12px;">
         <p style="margin:0 0 2px;font-size:12px;font-weight:500;color:${EMAIL_COLOR_MUTED};">Letzte Abrechnung (EUR)</p>
         <p style="margin:0;font-family:${EMAIL_FONT_DISPLAY};font-weight:900;font-size:30px;line-height:1.2;color:${EMAIL_COLOR_TEXT};">${fmtEurGs(latest ? latest.eur : null)}</p>
-        <p style="margin:4px 0 0;font-family:${EMAIL_FONT_NUM};font-size:13px;color:${pctColor(data.thisWeekVsLastWeekPct)};">${fmtPctGs(data.thisWeekVsLastWeekPct)} ggü. Vorwoche</p>
+        <p style="margin:4px 0 0;font-family:${EMAIL_FONT_NUM};font-size:13px;color:${pctColor(weekEurDelta)};">${fmtEurDeltaGs(weekEurDelta)} ggü. Vorwoche</p>
       </div>
 
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:12px;">
