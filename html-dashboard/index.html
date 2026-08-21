@@ -187,6 +187,7 @@
         <p id="thisWeekUsd" class="text-3xl font-display font-black font-num">0,00 $</p>
         <p id="thisWeekUsdPrev" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="thisWeekEurEstimate" class="text-xs muted font-num mt-0.5">&nbsp;</p>
+        <p id="currentTotalValue" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="bestWeekRecord" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="weekProjection" class="text-xs muted font-num mt-0.5">&nbsp;</p>
       </div>
@@ -950,6 +951,17 @@ function render(data) {
   thisWeekEurEstimateEl.textContent =
     data.fxRateUsdEur ? `bis jetzt ca. ${fmtEur(data.thisWeekUsdNet * data.fxRateUsdEur)}` : " ";
   thisWeekEurEstimateEl.style.color = data.fxRateUsdEur ? TREND_UP_COLOR : "";
+
+  // Aktueller Gesamtwert (Startwert + reale Steigerung seit dem letzten Ablese-
+  // zeitpunkt 11:59, KEINE Projektion) - Nutzer-Anforderung 20.08.2026 ("wo schreiben
+  // wir den aktuellen Gesamt-Dollar-Wert hin?"), am 21.08.2026 erneut angemerkt, da
+  // damals nur die PROGNOSE (Ist + geschaetzter Rest, siehe weekProjection unten)
+  // umgesetzt wurde, nicht der tatsaechliche laufende Wert. data.currentPeriodUsd ist
+  // exakt weekStartBalanceUsd + reale Zuwaechse seither, wird bereits von der Bruecke
+  // geliefert, war bisher aber nirgends sichtbar.
+  const currentTotalEl = document.getElementById("currentTotalValue");
+  const currentTotalEur = data.fxRateUsdEur ? data.currentPeriodUsd * data.fxRateUsdEur : null;
+  currentTotalEl.textContent = `Aktueller Gesamtwert: ${fmtUsd(data.currentPeriodUsd)}${currentTotalEur !== null ? ` (~${fmtEur(currentTotalEur)})` : ""}`;
 
   // Rekorde + Prognose (Insights, Nutzer-Feedback 19.08.2026)
   const { bestDay, bestWeek } = computeRecords(data);

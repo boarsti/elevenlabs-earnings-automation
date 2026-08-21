@@ -35,6 +35,15 @@ struct OverviewView: View {
                             Text("bis jetzt ca. \(fmtEur(data.thisWeekUsdNet * data.fxRateUsdEur))")
                                 .font(.caption2).foregroundStyle(Brand.amber)
                         }
+                        // Aktueller Gesamtwert (Startwert + reale Steigerung seit dem
+                        // letzten Ablesezeitpunkt, KEINE Projektion) - Nutzer-Anforderung
+                        // 20.08.2026, am 21.08.2026 erneut angemerkt (App-Sync mit dem
+                        // HTML-Dashboard Feld2). data.currentPeriodUsd ist der taufrische
+                        // Live-Wert, kann leicht von data.thisWeekUsdNet abweichen, da
+                        // Letzteres nur so aktuell ist wie der letzte Collector-Schreib-
+                        // vorgang ins Sheet.
+                        Text("Aktueller Gesamtwert: \(fmtUsd(data.currentPeriodUsd))\(data.fxRateUsdEur > 0 ? " (~\(fmtEur(data.currentPeriodUsd * data.fxRateUsdEur)))" : "")")
+                            .font(.caption2).foregroundStyle(.secondary)
                         if let bestWeek = records.bestWeek {
                             Text("Rekord Woche: \(fmtEur(bestWeek.eur)) (\(formatReadoutDateTime(bestWeek.weekStart).prefix(5)))")
                                 .font(.caption2).foregroundStyle(.secondary)
