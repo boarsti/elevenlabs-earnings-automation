@@ -9,6 +9,8 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Feld2-Großzahl orange**: Nutzer-Feedback "die große Zahl in Feld2 muss orange
+  sein" - `text-amber` ergänzt (war zuvor als einziges der drei Kopf-Felder weiß).
 - **Y-Achsen-Beschriftung an allen Verlaufs-Koordinatensystemen**: Nutzer-Feedback "Es
   fehlt bei allen Verlaufs-Koordinatensystemen noch die Beschriftung der y-Achse" -
   Haupt-Liniendiagramm und Balken-Diagramm zeigen jetzt `$`/`€` je nach Ansicht
