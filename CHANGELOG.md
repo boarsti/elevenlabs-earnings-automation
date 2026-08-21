@@ -9,6 +9,16 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Feld1 "ggü. Vorjahr" durch statistisch belastbareren Vergleich ersetzt**: der
+  bisherige Vergleich (aktueller 24h-Wert gegen einen einzelnen Tag vor genau 364
+  Tagen) war zu verrauscht - Tageswerte schwanken um bis zu das 15-fache
+  (z.B. "Rekord Tag" 619 $ vs. Normaltag ~35 $), ein einzelner Vorjahrestag sagt
+  darum kaum etwas über einen echten Trend aus (Nutzer-Feedback 21.08.2026:
+  "das macht in der Wochenabrechnung wenig Sinn"). Neue Basis: Ø der letzten 8
+  Tagesumsätze am selben Wochentag - bleibt wochentags-synchron (Wochenende vs.
+  Werktag weiterhin vergleichbar), glättet aber die Einzeltag-Ausreißer. Zeigt
+  jetzt z.B. "▼ 28% ggü. Ø letzte 8 Fr." statt "ggü. Vorjahr (22.08.)".
+  ([0c4722d](../../commit/0c4722d))
 - **Karten-Hover-Effekt entfernt + Rand-Kante beim Hintergrund behoben**: der
   ältere `.card:hover`-Effekt (Karte hebt sich beim Drüberfahren minimal an,
   `translateY(-1px)` + stärkerer Schatten) wurde als "sinnlos" empfunden und
