@@ -413,13 +413,14 @@ function fmtDateTime(iso) {
   if (isNaN(d.getTime())) return iso; // Fallback: rohen Wert zeigen statt "Invalid Date"
   return d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
-// Kurzform "TT.MM." fuer das Ableseschaetzdatum in Feld2 (Nutzer-Anforderung
-// 21.08.2026: "Progn. vorauss. bis (Ableseschaetzdatum)" statt "bis Wochenende").
-function fmtShortDate(iso) {
+// Ausgeschriebene Form "TT.MM.JJJJ" fuer das Ableseschaetzdatum in Feld2 (Nutzer-
+// Anforderung 21.08.2026: "Progn. vorauss. bis (Ableseschaetzdatum)" statt "bis
+// Wochenende", 2. Runde: volles Datum inkl. Jahr statt nur "TT.MM.").
+function fmtFullDate(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
   if (isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit" });
+  return d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 function fmtSinceLabel(data) {
@@ -966,9 +967,12 @@ function render(data) {
   const projection = computeWeekProjection(data);
   const weekProjectionEl = document.getElementById("weekProjection");
   const projectionEur = projection !== null && data.fxRateUsdEur ? projection * data.fxRateUsdEur : null;
-  const projectionEndLabel = data.nextReadoutEstimateIso ? fmtShortDate(data.nextReadoutEstimateIso) : "Wochenende";
-  weekProjectionEl.textContent = projection !== null
-    ? `Progn. vorauss. bis ${projectionEndLabel}: ~${fmtUsd(projection)}${projectionEur !== null ? ` (~${fmtEur(projectionEur)})` : ""}`
+  const projectionEndLabel = data.nextReadoutEstimateIso ? fmtFullDate(data.nextReadoutEstimateIso) : "Wochenende";
+  // Zeilenumbruch nach dem Datum (Nutzer-Anforderung 21.08.2026, 2. Runde) - daher
+  // innerHTML mit <br> statt textContent; unkritisch, da beide interpolierten Werte
+  // rein intern formatierte Zahlen/Daten sind, keine Nutzereingabe.
+  weekProjectionEl.innerHTML = projection !== null
+    ? `Progn. vorauss. bis ${projectionEndLabel}<br>~${fmtUsd(projection)}${projectionEur !== null ? ` (~${fmtEur(projectionEur)})` : ""}`
     : " ";
   weekProjectionEl.style.color = projection !== null ? "#3355FF" : "";
   // Transparenz-Tooltip: geschaetztes Datum ist keine Garantie, sondern der
