@@ -9,6 +9,26 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Y-Achsen-Beschriftung an allen Verlaufs-Koordinatensystemen**: Nutzer-Feedback "Es
+  fehlt bei allen Verlaufs-Koordinatensystemen noch die Beschriftung der y-Achse" -
+  Haupt-Liniendiagramm und Balken-Diagramm zeigen jetzt `$`/`€` je nach Ansicht
+  (Tag/Woche/Monat = USD-Zaehler, Jahr/Gesamt = EUR-Auszahlungswerte).
+- **Bildschirmsperre uebersteht jetzt einen Seiten-Reload**: Nutzer-Feedback "Wenn man
+  die Seite refreshed, dann werden die Inhalte wieder gezeigt" - `lastActivityAt` lag
+  bisher nur im Arbeitsspeicher und wurde bei jedem Seitenaufruf auf "gerade eben"
+  zurueckgesetzt, ein simpler Reload hat die Sperre komplett ausgehebelt. Jetzt in
+  `localStorage` persistiert.
+- **Feld6 "Vergleich zu TT.MM.JJJJ" statt "Vergleich JJJJ bis heute"**: Nutzer-Korrektur,
+  App-Sync (Dashboard + iOS). Die zugrundeliegende Berechnung
+  (`computeLastYearSamePeriodEur`) war bisher nur monatsgenau (ganzer Vorjahresmonat
+  statt exaktem Stichtag) - jetzt tagesgenau, damit Label und Zahl zusammenpassen.
+- **KW34-Deployment-Nachtrag**: der `isWeekAnchor`-Fix und alle folgenden Aenderungen
+  waren zunaechst nur im Apps-Script-Editor gespeichert, aber NICHT auf der aktiven
+  Web-App-Bereitstellung live (diese war seit Version 27 vom fruehen Morgen eingefroren)
+  - dadurch blieben Vorwoche/Vorjahr-Linien und der Tagesumsatz-Balkenchart trotz
+    korrektem Code unsichtbar. Jetzt ueber "Bereitstellungen verwalten" auf die neueste
+    Version aktualisiert. Die gepunktete 11:59-Ankerlinie (vorher an einer
+    Tagesanteil-Fraktion, jetzt an jedem Tages-Tick) blieb dabei erhalten.
 - **Wochen-Koordinatensystem startet am Abrechnungs-Wochenanfang statt an der
   Kalenderwoche**: Nutzer-Feedback "das Koordinatensystem in KW34 muss immer
   am Starttag (in dem Fall 18.08. um die Stichpunktzeit 11:59) starten" — der
@@ -18,10 +38,16 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
   `isWeekAnchor`-Flag (aus der Sheet-Spalte `Anfangsguthaben_USD`),
   `buildWeekCompare()` (index.html) gruppiert Wochen jetzt anhand dieser
   echten Rollover-Tage statt `isoWeekKey()`. Index 0 der Chart-x-Achse ist
-  dadurch immer der tatsaechliche Wochenstart, keine Tagesanteil-Verschiebung/
-  Anker-Linie mehr noetig. Aktuell nur 1 valider Anker vorhanden (aeltere
-  Historie hat die Datenluecke Aug 1-17), Wochenvergleich erscheint automatisch
-  ab dem naechsten Rollover (vsl. 25.08.2026).
+  dadurch immer der tatsaechliche Wochenstart. Nachtrag: die Funktion verlangte
+  zunaechst 2 volle Anker (fuer Vorwoche-Vergleich) und lieferte bei nur 1 Anker
+  komplett `null` - dadurch fiel der ganze Chart auf die alte Notloesung zurueck
+  (Nutzer-Feedback "in kw34 fehlen jetzt die gepunkteten Linien alle"). Jetzt zeigt
+  "diese Woche" bereits ab 1 Anker, Vorwoche/Vorjahr bleiben nur leer, wenn sie
+  wirklich fehlen. Aktuell nur 1 valider Anker vorhanden (aeltere Historie hat die
+  Datenluecke Aug 1-17), Vorwoche-Vergleich erscheint automatisch ab dem naechsten
+  Rollover (vsl. 25.08.2026) - Vorjahr (KW34) ist bereits sichtbar. Die gepunktete
+  11:59-Ankerlinie bleibt erhalten, jetzt an jedem Tages-Tick statt an einer
+  Tagesanteil-Fraktion.
 - **Feld3-Durchschnitt (Ø pro Tag) nutzt fraktionale statt ganzzahlige
   Kalendertage**: Nutzer-Feedback "ist in Feld3 der Durchschnittswert richtig
   (Berechnet aus 3 vollen Tagen à 24h??) - nein oder?" — der Divisor im

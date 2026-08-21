@@ -116,7 +116,9 @@ struct OverviewView: View {
                         title: "Dieses Jahr (EUR)",
                         value: fmtEur(data.thisYearEur),
                         pill: nil,
-                        compareLabel: "Vergleich \(Calendar.current.component(.year, from: Date()) - 1) bis heute",
+                        // Nutzer-Korrektur 21.08.2026: "nicht 'Vergleich 2025 bis heute' sondern
+                        // 'Vergleich zu TT.MM.2025'" - App-Sync mit dem HTML-Dashboard (Feld6).
+                        compareLabel: "Vergleich zu \(lastYearSameDayLabel())",
                         compareValue: data.lastYearEurSamePeriod.map(fmtEur),
                         trend: data.lastYearEurSamePeriod.map { data.thisYearEur - $0 }
                     )
@@ -138,6 +140,17 @@ struct OverviewView: View {
 
     private func trendColorOrSecondary(_ value: Double?) -> Color {
         trendColor(value) ?? .secondary
+    }
+
+    /// Heutiges Datum minus 1 Kalenderjahr, ausgeschrieben ("21.08.2025") - fuer das
+    /// Feld6-Label "Vergleich zu ..." (Nutzer-Korrektur 21.08.2026).
+    private func lastYearSameDayLabel() -> String {
+        guard let lastYear = Calendar.current.date(byAdding: .year, value: -1, to: Date()) else { return "" }
+        let out = DateFormatter()
+        out.locale = Locale(identifier: "de_DE")
+        out.timeZone = TimeZone(identifier: "Europe/Berlin")
+        out.dateFormat = "dd.MM.yyyy"
+        return out.string(from: lastYear)
     }
 
     @ViewBuilder
