@@ -9,6 +9,15 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Lebendiger Hintergrund im Dashboard**: dezente, sanft driftende Farbflächen
+  hinter den Karten (Brand-Blue/Amber, aus der bestehenden Farbpalette), adaptiert
+  vom "KI Telefonansagen Studio"-Hintergrund (thorsten-schmidt.de). Rein CSS-
+  Keyframe-animiert und läuft daher automatisch ohne Maus, zusätzlich mit dezenter
+  Mausbindung (Layer folgt der Cursorposition leicht verzögert). Fixed-Layer mit
+  `z-index:-1` und `pointer-events:none`, dadurch keine Interferenz mit Klicks/
+  Layout; theme-fähig (eigene, etwas kräftigere Opacity-Werte im Dark Mode via
+  `prefers-color-scheme`) und respektiert `prefers-reduced-motion`. Keine neuen
+  Datenflüsse/Endpunkte, rein optisch. ([23e1747](../../commit/23e1747))
 - **Kompakter Kennzahlen-Betreff für den Email-Report**: Betreffzeile zeigt jetzt
   auf einen Blick "🤑 11labs Auszahlung [XXX,XX €, Ø ~XX,XX €/Tag, [Monat]
   XXX,XX €]" statt "Abschlussbericht vom [Datum]" — ohne die Mail öffnen zu
