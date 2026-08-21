@@ -9,6 +9,16 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **"Wochenerlöse (letzte 12 Wochen)"-Balken jetzt abrechnungswochen- statt
+  kalenderwochen-basiert**: Nutzer-Frage "stimmen die Werte? in dieser Woche 180$" -
+  Antwort war nein: der letzte Balken zeigte 179,95 $ statt der korrekten 138,95 $ aus
+  Feld2, weil `buildWeeklyBars()` nach Kalenderwoche (Mo-So) gruppierte statt nach der
+  echten Abrechnungswoche (11:59-Rollover) - der Montag vor dem Rollover gehörte noch
+  zur ALTEN Woche, wurde aber der neuen Kalenderwoche zugerechnet. Gruppierung jetzt
+  wie in `buildWeekCompare()` anhand der echten Wochenanker (isWeekAnchor-Flag +
+  WeeklyHistory-Zeitstempel als Fallback für ältere Wochen). Letzter Balken zeigt jetzt
+  korrekt 139 $, deckungsgleich mit Feld2.
+
 - **Trend-Farbschema vereinheitlicht: Grün = Anstieg, Amber-Deep = Rückgang,
   überall**: Nutzer-Feedback "die Welle im Header ist bei Negativtrend blau und
   bei Aufwärtstrend orange, das ist falsch" - `TREND_UP_COLOR`/`TREND_DOWN_COLOR`
