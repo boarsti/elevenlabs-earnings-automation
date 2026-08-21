@@ -5,6 +5,11 @@ import Foundation
 /// Feldnamen 1:1 zum HTML-Dashboard (html-dashboard/index.html) - Stand 18.08.2026.
 struct EarningsData: Codable {
     let readoutTimeWeekly: String
+    /// Geschaetzter naechster Ablesezeitpunkt, live aus den letzten 10 Auszahlungs-
+    /// abstaenden berechnet (siehe estimateNextReadout() in Code.gs, Nutzer-Anforderung
+    /// 21.08.2026) - ersetzt die alte starre "+7 Tage"-Annahme in computeWeekProjection().
+    let nextReadoutEstimateIso: String?
+    let nextReadoutEstimateStddevHours: Double?
     let sinceYesterdayUsd: Double
     let sinceAnchorIso: String?
     let thisWeekUsdNet: Double
@@ -86,6 +91,8 @@ struct EarningsData: Codable {
 
     static let placeholder = EarningsData(
         readoutTimeWeekly: "",
+        nextReadoutEstimateIso: nil,
+        nextReadoutEstimateStddevHours: nil,
         sinceYesterdayUsd: 0,
         sinceAnchorIso: nil,
         thisWeekUsdNet: 0,
@@ -120,6 +127,18 @@ func parseIso(_ iso: String) -> Date? {
     let f2 = ISO8601DateFormatter()
     f2.formatOptions = [.withInternetDateTime]
     return f2.date(from: iso)
+}
+
+/// Formatiert einen ISO-Zeitstempel als volles deutsches Datum ("26.08.2026") - fuer
+/// das Ableseschaetzdatum in der Prognose-Zeile (Nutzer-Anforderung 21.08.2026, App-
+/// Sync mit dem HTML-Dashboard, spiegelt fmtFullDate() dort 1:1).
+func formatFullDate(_ iso: String) -> String? {
+    guard let date = parseIso(iso) else { return nil }
+    let out = DateFormatter()
+    out.locale = Locale(identifier: "de_DE")
+    out.timeZone = TimeZone(identifier: "Europe/Berlin")
+    out.dateFormat = "dd.MM.yyyy"
+    return out.string(from: date)
 }
 
 /// Formatiert einen ISO-Zeitstempel als deutsches Datum+Uhrzeit ("18.08.2026, 13:59").

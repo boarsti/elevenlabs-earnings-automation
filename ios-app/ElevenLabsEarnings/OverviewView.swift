@@ -42,10 +42,13 @@ struct OverviewView: View {
                         // computeWeekProjection() liefert den gesamten hochgerechneten
                         // Wochenwert (Ist + Restbetrag) - jetzt zusaetzlich zur EUR-
                         // Naeherung auch in $ (Nutzer-Feedback 20.08.2026: "wo schreiben
-                        // wir den [aktuellen Gesamt-Dollar-Wert] hin?").
+                        // wir den [aktuellen Gesamt-Dollar-Wert] hin?"). Zeilenumbruch
+                        // nach dem Datum + volles Datum inkl. Jahr (Nutzer-Anforderung
+                        // 21.08.2026, App-Sync mit dem HTML-Dashboard Feld2).
                         if let projection = computeWeekProjection(data) {
                             let eurPart = data.fxRateUsdEur > 0 ? " (~\(fmtEur(projection * data.fxRateUsdEur)))" : ""
-                            Text("Prognose: ~\(fmtUsd(projection))\(eurPart)")
+                            let dateLabel = data.nextReadoutEstimateIso.flatMap(formatFullDate) ?? "Wochenende"
+                            Text("Progn. vorauss. bis \(dateLabel)\n~\(fmtUsd(projection))\(eurPart)")
                                 .font(.caption2).foregroundStyle(Brand.blue)
                         }
                     }
@@ -153,8 +156,8 @@ struct OverviewView: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
-            if let dvly = computeDayVsLastYear(data) {
-                Text("\(dvly.pct >= 0 ? "▲" : "▼") \(String(format: "%.0f", abs(dvly.pct)))% ggü. Vorjahr (\(dvly.dateLabel))")
+            if let dvly = computeDayVsRecentSameWeekday(data) {
+                Text("\(dvly.pct >= 0 ? "▲" : "▼") \(String(format: "%.0f", abs(dvly.pct)))% ggü. Ø letzte \(dvly.count) \(dvly.weekdayLabel)")
                     .font(.caption2)
                     .foregroundStyle(trendColorOrSecondary(dvly.pct))
             }

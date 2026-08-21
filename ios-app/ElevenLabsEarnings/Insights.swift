@@ -93,13 +93,21 @@ private func berlinWeekday(_ date: Date) -> Int {
     return cal.component(.weekday, from: date)
 }
 
-/// Prognose bis Wochenende: wochentag-bewusst statt pauschalem Tagesschnitt (z.B. wenn
-/// Wochenenden bekanntlich schwaecher sind). Faellt auf den einfachen Tagesschnitt
-/// zurueck, wenn fuer einen Wochentag noch keine eigene Historie vorliegt.
+/// Prognose bis zum voraussichtlichen naechsten Ablesezeitpunkt: wochentag-bewusst
+/// statt pauschalem Tagesschnitt (z.B. wenn Wochenenden bekanntlich schwaecher sind).
+/// Faellt auf den einfachen Tagesschnitt zurueck, wenn fuer einen Wochentag noch keine
+/// eigene Historie vorliegt.
+///
+/// Wochenende-Annahme ersetzt (Nutzer-Anforderung 21.08.2026, App-Sync mit dem HTML-
+/// Dashboard): frueher wurde starr readout + 7 Tage angenommen - das ist seit der
+/// Systemumstellung bei ElevenLabs (ca. 07.03.2026) spuerbar ungenau. Nutzt jetzt
+/// data.nextReadoutEstimateIso (von estimateNextReadout() in Code.gs, aus den letzten
+/// 10 Auszahlungsabstaenden berechnet), faellt auf die alte +7-Tage-Annahme zurueck,
+/// falls die Schaetzung (noch) nicht verfuegbar ist.
 func computeWeekProjection(_ data: EarningsData) -> Double? {
     guard let readout = parseIso(data.readoutTimeWeekly) else { return nil }
     let dayMs: TimeInterval = 24 * 60 * 60
-    let weekEnd = readout.addingTimeInterval(7 * dayMs)
+    let weekEnd = data.nextReadoutEstimateIso.flatMap(parseIso) ?? readout.addingTimeInterval(7 * dayMs)
     let daysRemaining = weekEnd.timeIntervalSince(Date()) / dayMs
     guard daysRemaining > 0 else { return nil }
 
@@ -134,33 +142,47 @@ func avgDailyBasisLabel(_ data: EarningsData) -> String? {
     return "berechnet aus \(days)T \(hours)Std"
 }
 
-// MARK: - "Seit gestern" vs. Vorjahr
+// MARK: - "Seit gestern" vs. Ø letzte gleiche Wochentage
 
-struct DayVsLastYear {
+struct DayVsRecentSameWeekday {
     let pct: Double
-    let dateLabel: String
+    let count: Int
+    let weekdayLabel: String
 }
 
-/// Vergleich des aktuellen 24h-Fensters ("Seit gestern") mit dem Tagesumsatz vom exakt
-/// gleichen Kalendertag im Vorjahr.
-func computeDayVsLastYear(_ data: EarningsData) -> DayVsLastYear? {
+private let recentSameWeekdayCount = 8
+
+/// Vergleich des aktuellen 24h-Fensters ("Seit gestern") mit dem Durchschnitt der
+/// letzten 8 Tagesumsaetze am GLEICHEN Wochentag - ersetzt den frueheren Vergleich
+/// gegen einen einzelnen Tag vor genau 364 Tagen (Nutzer-Feedback 21.08.2026, App-Sync
+/// mit dem HTML-Dashboard: ein einzelner Tag gegen einen einzelnen Tag vor einem Jahr
+/// ist zu verrauscht - Ø ueber die letzten 8 Vorkommen desselben Wochentags glaettet
+/// das, bleibt aber wochentags-synchron).
+func computeDayVsRecentSameWeekday(_ data: EarningsData) -> DayVsRecentSameWeekday? {
     guard !data.history.daily.isEmpty else { return nil }
     var cal = Calendar(identifier: .gregorian)
     cal.timeZone = berlinTZ
     let todayComps = cal.dateComponents([.year, .month, .day], from: Date())
-    guard let todayBerlin = cal.date(from: todayComps),
-          let lastYearDate = cal.date(byAdding: .day, value: -364, to: todayBerlin) else { return nil }
+    guard let todayBerlin = cal.date(from: todayComps) else { return nil }
     let outFmt = DateFormatter()
     outFmt.dateFormat = "yyyy-MM-dd"
     outFmt.timeZone = TimeZone(identifier: "UTC")
-    let lastYearIso = outFmt.string(from: lastYearDate)
-    guard let entry = data.history.daily.first(where: { $0.date == lastYearIso }),
-          let t = entry.tagesumsatzUsd, t != 0 else { return nil }
-    let pct = ((data.sinceYesterdayUsd - t) / t) * 100
-    let labelFmt = DateFormatter()
-    labelFmt.dateFormat = "dd.MM."
-    labelFmt.timeZone = TimeZone(identifier: "UTC")
-    return DayVsLastYear(pct: pct, dateLabel: labelFmt.string(from: lastYearDate))
+    let todayIso = outFmt.string(from: todayBerlin)
+    let todayWeekday = cal.component(.weekday, from: todayBerlin) // 1=So...7=Sa
+
+    let sameWeekdayEntries = data.history.daily
+        .filter { $0.date < todayIso && $0.tagesumsatzUsd != nil }
+        .filter { entry -> Bool in
+            guard let d = parseUtcDay(entry.date) else { return false }
+            return cal.component(.weekday, from: d) == todayWeekday
+        }
+        .suffix(recentSameWeekdayCount)
+    guard sameWeekdayEntries.count >= 3 else { return nil } // zu wenig Datenpunkte
+    let avg = sameWeekdayEntries.compactMap { $0.tagesumsatzUsd }.reduce(0, +) / Double(sameWeekdayEntries.count)
+    guard avg != 0 else { return nil }
+    let pct = ((data.sinceYesterdayUsd - avg) / avg) * 100
+    let weekdayNames = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"]
+    return DayVsRecentSameWeekday(pct: pct, count: sameWeekdayEntries.count, weekdayLabel: weekdayNames[todayWeekday - 1])
 }
 
 // MARK: - Muster-Erkennung (rein statistisch aus der eigenen Historie)
