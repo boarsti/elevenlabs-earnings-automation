@@ -75,9 +75,56 @@
      (Nutzer-Feedback 20.08.2026). */
   #insightsPopover { background: #ffffff; color: #2b2f3a; border-color: #e2e4ef; }
   #insightsPopover .muted { color: #6b7280; }
+
+  /* Lebendiger Hintergrund (adaptiert von thorsten-schmidt.de / KI-Telefonansagen-
+     Studio, Nutzer-Anforderung 21.08.2026): sanft driftende Farbflaechen hinter den
+     Karten, rein CSS-Keyframe-animiert (laeuft automatisch, ohne Maus), zusaetzlich
+     mit dezenter Mausbindung. z-index:-1 auf einem position:fixed-Layer reicht aus,
+     damit er hinter dem normalen Inhaltsfluss von body bleibt (siehe CSS-Stacking-
+     Regeln) - keine Anpassung an .max-w-6xl noetig. */
+  .ambient-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; will-change: transform; }
+  .ambient-bg .amb-blob { position: absolute; border-radius: 50%; will-change: transform; }
+  .ambient-bg .amb-blob-a { width: 55%; aspect-ratio: 1; left: -12%; top: -18%; background: radial-gradient(circle, rgba(51,85,255,.16), transparent 68%); animation: ambDriftA 36s ease-in-out infinite; }
+  .ambient-bg .amb-blob-b { width: 50%; aspect-ratio: 1; right: -14%; bottom: -20%; background: radial-gradient(circle, rgba(255,138,31,.10), transparent 70%); animation: ambDriftB 44s ease-in-out infinite; animation-delay: -10s; }
+  .ambient-bg .amb-blob-c { width: 38%; aspect-ratio: 1; right: -6%; top: -14%; background: radial-gradient(circle, rgba(31,42,102,.22), transparent 72%); animation: ambDriftC 28s ease-in-out infinite; animation-delay: -16s; }
+  @media (prefers-color-scheme: dark) {
+    .ambient-bg .amb-blob-a { background: radial-gradient(circle, rgba(51,85,255,.26), transparent 68%); }
+    .ambient-bg .amb-blob-b { background: radial-gradient(circle, rgba(255,138,31,.14), transparent 70%); }
+    .ambient-bg .amb-blob-c { background: radial-gradient(circle, rgba(90,110,200,.38), transparent 72%); }
+  }
+  @keyframes ambDriftA {
+    0% { transform: translate(-18%,-12%) scale(1); }
+    25% { transform: translate(24%,-40%) scale(1.1); }
+    50% { transform: translate(60%,10%) scale(1.22); }
+    75% { transform: translate(20%,55%) scale(1.05); }
+    100% { transform: translate(-18%,-12%) scale(1); }
+  }
+  @keyframes ambDriftB {
+    0% { transform: translate(15%,8%) scale(1.12); }
+    30% { transform: translate(-40%,-14%) scale(1); }
+    55% { transform: translate(-62%,-45%) scale(.88); }
+    80% { transform: translate(-14%,-60%) scale(1.05); }
+    100% { transform: translate(15%,8%) scale(1.12); }
+  }
+  @keyframes ambDriftC {
+    0% { transform: translate(-12%,14%) scale(1.05); }
+    26% { transform: translate(-50%,42%) scale(.9); }
+    53% { transform: translate(-70%,70%) scale(.8); }
+    78% { transform: translate(-24%,78%) scale(1); }
+    100% { transform: translate(-12%,14%) scale(1.05); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ambient-bg .amb-blob { animation: none; }
+  }
 </style>
 </head>
 <body class="min-h-screen p-4">
+
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="amb-blob amb-blob-a"></span>
+    <span class="amb-blob amb-blob-b"></span>
+    <span class="amb-blob amb-blob-c"></span>
+  </div>
 
   <!-- ============================================================
        KONFIGURATION - hier deine Werte aus apps-script/README.md eintragen
@@ -2163,6 +2210,46 @@ document.getElementById("refreshBtn").addEventListener("click", async () => {
 
 tick();
 setInterval(tick, POLL_INTERVAL_MS);
+</script>
+<script>
+  /* Dezente Mausbindung fuer den lebendigen Hintergrund (Nutzer-Anforderung
+     21.08.2026, adaptiert von thorsten-schmidt.de). Der Fixed-Layer selbst wird
+     leicht verschoben, die einzelnen Blobs driften unabhaengig davon per CSS-
+     Keyframe weiter (siehe <style> oben) - laeuft also auch ohne Maus automatisch.
+     Nur Desktop mit Maus (kein Touch), respektiert prefers-reduced-motion. */
+  (function () {
+    var layer = document.querySelector(".ambient-bg");
+    if (!layer) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+
+    var STRENGTH = 26;
+    var EASE = 0.08;
+    var tx = 0, ty = 0, mx = 0, my = 0, raf = null;
+
+    function step() {
+      mx += (tx - mx) * EASE;
+      my += (ty - my) * EASE;
+      layer.style.transform = "translate(" + mx.toFixed(1) + "px," + my.toFixed(1) + "px)";
+      if (Math.abs(tx - mx) > 0.3 || Math.abs(ty - my) > 0.3) {
+        raf = requestAnimationFrame(step);
+      } else {
+        raf = null;
+      }
+    }
+
+    window.addEventListener(
+      "mousemove",
+      function (e) {
+        var nx = (e.clientX / window.innerWidth - 0.5) * 2;
+        var ny = (e.clientY / window.innerHeight - 0.5) * 2;
+        tx = nx * STRENGTH;
+        ty = ny * STRENGTH;
+        if (raf === null) raf = requestAnimationFrame(step);
+      },
+      { passive: true }
+    );
+  })();
 </script>
 </body>
 </html>
