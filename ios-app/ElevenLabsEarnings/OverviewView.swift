@@ -166,9 +166,10 @@ struct OverviewView: View {
                 HStack(spacing: 6) {
                     Sparkline(values: info.values, up: info.up)
                         .frame(width: 60, height: 20)
+                    // Farbschema "heiss/kalt" fest verankert (Nutzer-Anforderung 21.08.2026).
                     Text(info.pctLabel)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(info.up ? Brand.success : Brand.amberDeep)
+                        .foregroundStyle(info.up ? Brand.amber : Brand.blue)
                     Image(systemName: "info.circle")
                         .font(.caption)
                         .foregroundStyle(.secondary)

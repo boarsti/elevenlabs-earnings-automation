@@ -58,12 +58,15 @@ struct DeltaPill: View {
     var body: some View {
         if let percent {
             let up = percent >= 0
+            // Farbschema "heiss/kalt" (Orange=Anstieg, Blau=Rueckgang) - fest im Design
+            // verankert (Nutzer-Anforderung 21.08.2026), identisch zum HTML-Dashboard
+            // (TREND_UP_COLOR/TREND_DOWN_COLOR).
             Text("\(up ? "▲" : "▼") \(abs(percent), specifier: "%.1f")%")
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(up ? Brand.success : Brand.amberDeep)
+                .foregroundStyle(up ? Brand.amber : Brand.blue)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background((up ? Brand.success : Brand.amberDeep).opacity(0.15), in: Capsule())
+                .background((up ? Brand.amber : Brand.blue).opacity(0.15), in: Capsule())
         }
     }
 }

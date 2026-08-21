@@ -9,6 +9,16 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Feld3: "Ø/Tag letzte 3 Monate" + "Ø/Tag 12 Monate"** ergänzt, je mit +/-%-Trend
+  ggü. dem aktuellen Wochendurchschnitt (Nutzer-Anforderung). Ersetzen die
+  bisherigen Platzhalterzeilen.
+- **Trend-Farbschema "heiß/kalt" (Orange=Anstieg, Blau=Rückgang) wieder fest
+  verankert, überall**: Nutzer-Anforderung "Ein Anstieg ist heiss = orange, ein
+  Abstieg ist blau = kalt. Bitte im Design fest verankern!!" - die vorherige
+  Zwischenversion (Grün/Amber-Deep, siehe vorheriger Eintrag) war ein
+  Missverständnis und wurde wieder zurückgesetzt, in Dashboard UND iOS-App
+  (Header-Sparkline, DeltaPill, Feld4-6-Pillen, Tabellenzeilen) konsistent.
+
 - **Feld2-Zeilenreihenfolge**: "bis jetzt ca." + "aktuell gesamt" nach oben,
   "Vorwoche gleicher Zeitraum" an 3. Stelle, "Rekord Woche" ganz unten
   (Nutzer-Anforderung).

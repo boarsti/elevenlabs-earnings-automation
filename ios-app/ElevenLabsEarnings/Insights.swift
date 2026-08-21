@@ -7,13 +7,14 @@ import SwiftUI
 
 // MARK: - Trend-Farbcodierung
 
-/// Bugfix (21.08.2026, Nutzer-Feedback: "die Welle im Header ist bei Negativtrend
-/// blau und bei Aufwaertstrend orange, das ist falsch") - identisch zum HTML-
-/// Dashboard (TREND_UP_COLOR / TREND_DOWN_COLOR): Gruen = Anstieg, Amber-Deep = Rueckgang,
-/// vereinheitlicht mit dem Sparkline-Pfeil (der schon immer Brand.success/amberDeep nutzte).
+/// Farbschema "heiss/kalt" (Orange=Anstieg, Blau=Rueckgang) - fest im Design verankert
+/// (Nutzer-Anforderung 21.08.2026: "Ein Anstieg ist heiss = orange, ein Abstieg ist
+/// blau = kalt. Bitte im Design fest verankern!!" - eine kurze Zwischenversion hatte
+/// stattdessen Gruen/Amber-Deep genutzt, das war falsch). Identisch zum HTML-Dashboard
+/// (TREND_UP_COLOR / TREND_DOWN_COLOR).
 func trendColor(_ value: Double?) -> Color? {
     guard let value else { return nil }
-    return value >= 0 ? Brand.success : Brand.amberDeep
+    return value >= 0 ? Brand.amber : Brand.blue
 }
 
 // MARK: - ISO-Kalenderwoche
@@ -341,7 +342,8 @@ struct Sparkline: View {
                     if i == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
                 }
             }
-            .stroke(up ? Brand.success : Brand.amberDeep, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            // Farbschema "heiss/kalt" fest verankert (Nutzer-Anforderung 21.08.2026).
+            .stroke(up ? Brand.amber : Brand.blue, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         }
     }
 }
