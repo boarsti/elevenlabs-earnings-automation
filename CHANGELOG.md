@@ -9,6 +9,18 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Aktueller Gesamtwert (Live-Wert, keine Projektion) in Feld2 ergänzt**:
+  Nutzer-Anforderung vom 20.08.2026 ("wo schreiben wir den aktuellen Gesamt-
+  Dollar-Wert hin?") wurde damals nur als Prognose (Ist + geschätzter Rest bis
+  Wochenende) umgesetzt — der tatsächliche, taufrische Live-Wert
+  (`data.currentPeriodUsd`, Startwert + reale Steigerung seit dem letzten
+  Ablesezeitpunkt) war zwar schon im JSON-Payload vorhanden, aber nirgends
+  sichtbar. Neue Zeile "Aktueller Gesamtwert: ~X $ (~Y €)" in Feld2, Dashboard
+  und iOS-App. Live verifiziert: weicht leicht von "Diese Woche" ab (60,00 $
+  Differenz), da Letzteres nur so aktuell ist wie der letzte Collector-
+  Schreibvorgang ins Sheet — genau der "Restbetrag ca. 60 $", den der Nutzer
+  am 20.08.2026 beschrieben hatte.
+  ([b44deba](../../commit/b44deba))
 - **iOS-App auf heutigen Dashboard-Stand synchronisiert**: `computeDayVsLastYear`
   ersetzt durch `computeDayVsRecentSameWeekday` (Ø letzte 8 gleiche Wochentage,
   identisch zur neuen Feld1-Logik im Dashboard), `computeWeekProjection` nutzt
