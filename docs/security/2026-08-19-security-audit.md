@@ -156,6 +156,29 @@ also kein neuer über `ACCESS_TOKEN` erreichbarer Angriffsvektor):
   vier genannten Domains, keine Rückschlüsse auf sensible Daten möglich (reiner
   Nachrichtenabruf).
 
+## 🆕 Nachtrag 21.08.2026: Ablesezeitpunkt-Prognose (Feld2) + iOS-Sync
+
+**Neue Funktion `estimateNextReadout()`** (`apps-script/Code.gs`): schätzt den
+nächsten Ablesezeitpunkt aus den letzten 10 Auszahlungsabständen (Mittelwert +
+Standardabweichung) und liefert zwei neue, rein lesende Felder im bestehenden
+`doGet()`-JSON-Payload: `nextReadoutEstimateIso`, `nextReadoutEstimateStddevHours`.
+
+- **Keine neue Datenquelle**: beide Felder werden ausschließlich aus bereits
+  vorhandenen `WeeklyHistory`-Daten (Auszahlungsdatum/-uhrzeit) berechnet, die
+  schon vorher komplett über denselben `doGet()`-Endpunkt hinter `ACCESS_TOKEN`
+  einsehbar waren (als `history.weekly`) — keine zusätzliche Information wird
+  offengelegt, nur eine zusätzliche statistische Ableitung derselben Daten.
+- **Keine neuen Secrets, Endpunkte oder externen API-Aufrufe.** Reine
+  Rechenfunktion ohne Seiteneffekte, kein `UrlFetchApp`/`fetch`.
+- **iOS-App synchronisiert**: `EarningsData.swift` liest die zwei neuen Felder
+  (beide optional/`nil`-sicher, altes Verhalten bleibt als Fallback erhalten,
+  falls eine ältere Bridge-Version ohne diese Felder antwortet).
+- **Bedrohungsmodell unverändert** — kein neuer Angriffsvektor, keine
+  Absicherung nötig über die bestehende `ACCESS_TOKEN`-Prüfung hinaus.
+- Zusätzlich rein optische Dashboard-Änderungen heute (lebendiger Hintergrund,
+  Karten-Hover entfernt, Feld1-Vergleichsbasis auf Wochentags-Durchschnitt
+  umgestellt) — alle ohne neue Datenflüsse, nicht sicherheitsrelevant.
+
 ## Nächste Schritte
 
 - [ ] **Token rotieren** (`ACCESS_TOKEN`/`BRIDGE_TOKEN`) — wird jetzt umgesetzt (neuer Zufallstoken, Code.gs + index.html + iOS Config.swift aktualisiert, neu deployed)
