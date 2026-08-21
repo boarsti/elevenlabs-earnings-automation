@@ -9,6 +9,19 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Feld2-Label "Aktueller Gesamtwert" gekürzt zu "aktuell gesamt"** (Nutzer-
+  Feedback: zu lang). Dashboard + iOS-App.
+  ([61b184a](../../commit/61b184a))
+- **Startwert in den Header verschoben, Feld1–3 zeilenweise ausgerichtet,
+  Feld6-Label präzisiert**: Feld2 war nach den letzten Ergänzungen "zu hoch und
+  zu voll" (Nutzer-Feedback) — der Startwert zog in den Dashboard-Header um,
+  dort die Ablesezeit-Zeile gekürzt ("abgelesen diese KW: TT.MM. HH:MM" statt
+  "Ablesezeit diese Woche: TT.MM.JJJJ, HH:MM"), Startwert aufgerundet ohne
+  Nachkommastellen. Feld1/Feld2/Feld3 über unsichtbare Platzhalterzeilen exakt
+  auf dieselbe Zeilenzahl/-höhe gebracht (Nutzer: "in einer Flucht"), inkl.
+  einer Leerzeile vor "Rekord Tag" in Feld1. Feld6 "Vorjahr (bis hierhin)" →
+  "Vergleich JJJJ bis heute" (konkrete Jahreszahl statt "Vorjahr"), Dashboard +
+  iOS-App. ([5dc2b61](../../commit/5dc2b61))
 - **Startwert (von ElevenLabs nicht ausgezahltes Restguthaben) ergänzt**:
   Nutzer-Anmerkung: "das ist der Startwert, den Elevenlabs willkürlich stehen
   lässt und nicht auszahlt" — `data.weekStartBalanceUsd` (das Guthaben, das
