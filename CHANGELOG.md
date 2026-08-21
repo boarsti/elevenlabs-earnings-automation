@@ -9,6 +9,16 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Karten-Hover-Effekt entfernt + Rand-Kante beim Hintergrund behoben**: der
+  ältere `.card:hover`-Effekt (Karte hebt sich beim Drüberfahren minimal an,
+  `translateY(-1px)` + stärkerer Schatten) wurde als "sinnlos" empfunden und
+  komplett entfernt (inkl. der dadurch verwaisten `--card-shadow-hover`-Variable).
+  Zusätzlich: der neue lebendige Hintergrund (Eintrag unten) zeigte am
+  Bildschirmrand eine sichtbare harte Kante, sobald die Mausbindung den Layer bis
+  zum Anschlag (±26px) verschob — der Layer war exakt viewport-groß (`inset:0`)
+  und rutschte dadurch kurz über den Rand hinaus. Behoben durch `inset:-40px`
+  (Layer bewusst größer als der Viewport, deckt auch bei maximaler Verschiebung
+  immer vollständig ab). ([a176321](../../commit/a176321))
 - **Lebendiger Hintergrund im Dashboard**: dezente, sanft driftende Farbflächen
   hinter den Karten (Brand-Blue/Amber, aus der bestehenden Farbpalette), adaptiert
   vom "KI Telefonansagen Studio"-Hintergrund (thorsten-schmidt.de). Rein CSS-
