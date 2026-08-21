@@ -260,30 +260,36 @@
 
     <section class="grid grid-cols-1 md:grid-cols-3 gap-3">
       <div id="cardEurLast" class="card p-3">
-        <p class="text-xs muted font-medium">EUR / letzte Abrechnung</p>
-        <div class="flex items-baseline gap-2 mt-0.5">
-          <p id="thisWeekEur" class="text-xl font-semibold font-num">—</p>
-          <span id="thisWeekPct" class="text-xs font-num font-semibold"></span>
+        <div class="flex justify-between items-baseline">
+          <p class="text-xs muted font-medium">EUR / letzte Abrechnung</p>
+          <p class="text-xs muted font-medium">Vorwoche</p>
         </div>
-        <div class="info-row text-xs font-num mt-0.5">
-          <span class="info-label muted">Vorwoche</span>
-          <span id="thisWeekEurPrev" class="info-value muted">&nbsp;</span>
+        <div class="flex justify-between items-baseline mt-0.5">
+          <div class="flex items-baseline gap-2">
+            <p id="thisWeekEur" class="text-xl font-semibold font-num">—</p>
+            <span id="thisWeekPct" class="text-xs font-num font-semibold"></span>
+          </div>
+          <p id="thisWeekEurPrev" class="text-xl font-semibold font-num muted">&nbsp;</p>
         </div>
       </div>
       <div id="cardMonth" class="card p-3">
-        <p class="text-xs muted font-medium">Dieser Monat (EUR)</p>
-        <p id="thisMonthEur" class="text-xl font-semibold font-num mt-0.5">—</p>
-        <div class="info-row text-xs font-num mt-0.5">
-          <span class="info-label muted">Vormonat</span>
-          <span id="thisMonthEurPrev" class="info-value muted">&nbsp;</span>
+        <div class="flex justify-between items-baseline">
+          <p class="text-xs muted font-medium">Dieser Monat (EUR)</p>
+          <p class="text-xs muted font-medium">Vormonat</p>
+        </div>
+        <div class="flex justify-between items-baseline mt-0.5">
+          <p id="thisMonthEur" class="text-xl font-semibold font-num">—</p>
+          <p id="thisMonthEurPrev" class="text-xl font-semibold font-num muted">&nbsp;</p>
         </div>
       </div>
       <div id="cardYear" class="card p-3">
-        <p class="text-xs muted font-medium">Dieses Jahr (EUR)</p>
-        <p id="thisYearEur" class="text-xl font-semibold font-num mt-0.5">—</p>
-        <div class="info-row text-xs font-num mt-0.5">
-          <span id="thisYearEurPrevLabel" class="info-label muted">&nbsp;</span>
-          <span id="thisYearEurPrev" class="info-value muted">&nbsp;</span>
+        <div class="flex justify-between items-baseline">
+          <p class="text-xs muted font-medium">Dieses Jahr (EUR)</p>
+          <p id="thisYearEurPrevLabel" class="text-xs muted font-medium">&nbsp;</p>
+        </div>
+        <div class="flex justify-between items-baseline mt-0.5">
+          <p id="thisYearEur" class="text-xl font-semibold font-num">—</p>
+          <p id="thisYearEurPrev" class="text-xl font-semibold font-num muted">&nbsp;</p>
         </div>
       </div>
     </section>

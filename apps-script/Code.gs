@@ -262,7 +262,26 @@ function computeWeekOverWeek(daily, weeklySorted, todayIso) {
   const lastWeekStart = Utilities.formatDate(new Date(weeklySorted[weeklySorted.length - 2].weekStart), "Europe/Berlin", "yyyy-MM-dd");
   const daysElapsed = daysBetweenIso(thisWeekStart, todayIso);
   const lastWeekSameOffsetDate = addDaysIso(lastWeekStart, daysElapsed);
-  const lastRow = daily.find((r) => r.Datum === lastWeekSameOffsetDate);
+  // Sucht bei fehlendem/leerem WochenumsatzUSD am exakten Vorwochen-Offset-Tag im
+  // +/-2-Tage-Fenster nach der naechstgelegenen Zeile mit einem echten Wert - macht
+  // den Vergleich robust gegen einzelne Datenluecken im Sheet (Nutzer-Feedback
+  // 21.08.2026: "Vorwoche —" trotz vorhandener Historie; Ursache war eine leere
+  // WochenumsatzUSD-Zelle fuer genau den Offset-Tag, 12.08.2026, vermutlich aus der
+  // Uebergangsphase zur 11:59-Anker-Umstellung).
+  function findValidRow(targetIso) {
+    for (let delta = 0; delta <= 2; delta++) {
+      const signs = delta === 0 ? [0] : [-1, 1];
+      for (const sign of signs) {
+        const candidateIso = addDaysIso(targetIso, delta * sign);
+        const row = daily.find((r) => r.Datum === candidateIso);
+        if (row && row.WochenumsatzUSD !== "" && row.WochenumsatzUSD !== undefined && row.WochenumsatzUSD !== null) {
+          return row;
+        }
+      }
+    }
+    return null;
+  }
+  const lastRow = findValidRow(lastWeekSameOffsetDate);
   const thisRow = daily.find((r) => r.Datum === todayIso);
   const thisVal = Number(thisRow?.WochenumsatzUSD || 0);
   const lastVal = Number(lastRow?.WochenumsatzUSD || 0);
