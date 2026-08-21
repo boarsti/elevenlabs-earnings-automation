@@ -666,21 +666,30 @@ function computeNewsHints(series, industryNews) {
   return hints;
 }
 
-// Vergleich des aktuellen 24h-Fensters ("Seit gestern") mit dem Tagesumsatz vom
-// exakt gleichen Kalendertag im Vorjahr - dieselbe Datenquelle wie die Vorjahres-
-// Referenzlinie im Tages-Chart, hier zusaetzlich als Text in Karte 1 (Nutzer-
-// Feedback 19.08.2026: "ca-Wert als Trend, analog der Bewegung aus dem Vorjahr").
-function computeDayVsLastYear(data) {
+// Vergleich des aktuellen 24h-Fensters ("Seit gestern") mit dem Durchschnitt der
+// letzten 8 Tagesumsaetze am GLEICHEN Wochentag - ersetzt den frueheren Vergleich
+// gegen einen einzelnen Tag vor genau 364 Tagen (Nutzer-Feedback 21.08.2026: ein
+// einzelner Tag gegen einen einzelnen Tag vor einem Jahr ist zu verrauscht - bei
+// Tageswerten, die um das 15-fache schwanken koennen (z.B. "Rekord Tag" 619 $ vs.
+// Normaltag ~35 $), sagt das kaum etwas ueber einen echten Trend aus. Ø ueber die
+// letzten 8 Vorkommen desselben Wochentags glaettet das, bleibt aber
+// wochentags-synchron (Wochenende vs. Werktag bleibt vergleichbar).
+const RECENT_SAME_WEEKDAY_COUNT = 8;
+function computeDayVsRecentSameWeekday(data) {
   const daily = data.history?.daily ?? [];
   if (!daily.length) return null;
   const todayBerlin = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" });
-  const lastYearDate = new Date(todayBerlin + "T00:00:00Z");
-  lastYearDate.setUTCDate(lastYearDate.getUTCDate() - 364);
-  const lastYearIso = lastYearDate.toISOString().slice(0, 10);
-  const entry = daily.find((d) => d.date === lastYearIso);
-  if (!entry || entry.tagesumsatzUsd === null || entry.tagesumsatzUsd === undefined || entry.tagesumsatzUsd === 0) return null;
-  const pct = ((data.sinceYesterdayUsd - entry.tagesumsatzUsd) / entry.tagesumsatzUsd) * 100;
-  return { pct, dateLabel: `${lastYearIso.slice(8, 10)}.${lastYearIso.slice(5, 7)}.` };
+  const todayWeekday = new Date(todayBerlin + "T00:00:00Z").getUTCDay();
+  const sameWeekdayEntries = daily
+    .filter((d) => d.date < todayBerlin && d.tagesumsatzUsd !== null && d.tagesumsatzUsd !== undefined)
+    .filter((d) => new Date(d.date + "T00:00:00Z").getUTCDay() === todayWeekday)
+    .slice(-RECENT_SAME_WEEKDAY_COUNT);
+  if (sameWeekdayEntries.length < 3) return null; // zu wenig Datenpunkte fuer eine belastbare Aussage
+  const avg = sameWeekdayEntries.reduce((sum, d) => sum + d.tagesumsatzUsd, 0) / sameWeekdayEntries.length;
+  if (avg === 0) return null;
+  const pct = ((data.sinceYesterdayUsd - avg) / avg) * 100;
+  const weekdayLabel = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][todayWeekday];
+  return { pct, count: sameWeekdayEntries.length, weekdayLabel };
 }
 
 // Kleine SVG-Sparkline (letzte 8 Wochen, EUR) + Trend-Pfeil im Header.
@@ -838,11 +847,11 @@ function render(data) {
   document.getElementById("readoutLabel").textContent = `Ablesezeit diese Woche: ${fmtDateTime(data.readoutTimeWeekly)}`;
   document.getElementById("sinceLabel").textContent = fmtSinceLabel(data);
   document.getElementById("sinceYesterday").textContent = fmtUsd(data.sinceYesterdayUsd);
-  const dayVsLastYear = computeDayVsLastYear(data);
-  document.getElementById("sinceYesterdayVsLastYear").textContent = dayVsLastYear
-    ? `${dayVsLastYear.pct >= 0 ? "▲" : "▼"} ${Math.abs(dayVsLastYear.pct).toFixed(0)}% ggü. Vorjahr (${dayVsLastYear.dateLabel})`
+  const dayVsRecent = computeDayVsRecentSameWeekday(data);
+  document.getElementById("sinceYesterdayVsLastYear").textContent = dayVsRecent
+    ? `${dayVsRecent.pct >= 0 ? "▲" : "▼"} ${Math.abs(dayVsRecent.pct).toFixed(0)}% ggü. Ø letzte ${dayVsRecent.count} ${dayVsRecent.weekdayLabel}`
     : " ";
-  applyTrendText("sinceYesterdayVsLastYear", dayVsLastYear ? dayVsLastYear.pct : null);
+  applyTrendText("sinceYesterdayVsLastYear", dayVsRecent ? dayVsRecent.pct : null);
   document.getElementById("thisWeekUsd").textContent = fmtUsd(data.thisWeekUsdNet);
   document.getElementById("avgDaily").textContent =
     data.avgDailyUsd === null || data.avgDailyUsd === undefined ? "—" : fmtUsd(data.avgDailyUsd);
