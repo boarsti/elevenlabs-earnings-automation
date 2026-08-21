@@ -702,6 +702,7 @@ function sendWeeklyReportEmail() {
             <div style="background:${EMAIL_COLOR_CARD_BG};border:1px solid ${EMAIL_COLOR_CARD_BORDER};border-radius:10px;padding:10px;text-align:center;">
               <p style="margin:0 0 2px;font-size:11px;font-weight:500;color:${EMAIL_COLOR_MUTED};">Diese Woche (USD)</p>
               <p style="margin:0;font-family:${EMAIL_FONT_NUM};font-weight:700;font-size:15px;color:${EMAIL_COLOR_TEXT};">${fmtUsdGs(data.thisWeekUsdNet)}</p>
+              ${data.weekStartBalanceUsd ? `<p style="margin:3px 0 0;font-family:${EMAIL_FONT_NUM};font-size:10px;color:${EMAIL_COLOR_MUTED};">+ Startwert ${fmtUsdGs(data.weekStartBalanceUsd)}</p>` : ""}
             </div>
           </td>
           <td class="stack-cell" width="33.33%" style="padding:0 4px;">

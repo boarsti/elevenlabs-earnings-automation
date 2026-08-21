@@ -44,6 +44,15 @@ struct OverviewView: View {
                         // vorgang ins Sheet.
                         Text("Aktueller Gesamtwert: \(fmtUsd(data.currentPeriodUsd))\(data.fxRateUsdEur > 0 ? " (~\(fmtEur(data.currentPeriodUsd * data.fxRateUsdEur)))" : "")")
                             .font(.caption2).foregroundStyle(.secondary)
+                        // Startwert: das Guthaben, das beim letzten woechentlichen
+                        // Rollover auf dem ElevenLabs-Konto stehen blieb und NICHT
+                        // ausgezahlt wurde (Nutzer-Anmerkung 21.08.2026: "das ist der
+                        // Startwert, den Elevenlabs willkuerlich stehen laesst und nicht
+                        // auszahlt"). data.weekStartBalanceUsd, direkt von der Bruecke.
+                        if let weekStart = data.weekStartBalanceUsd {
+                            Text("Startwert (nicht ausgezahlt): ~\(fmtUsd(weekStart))\(data.fxRateUsdEur > 0 ? " (~\(fmtEur(weekStart * data.fxRateUsdEur)))" : "")")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
                         if let bestWeek = records.bestWeek {
                             Text("Rekord Woche: \(fmtEur(bestWeek.eur)) (\(formatReadoutDateTime(bestWeek.weekStart).prefix(5)))")
                                 .font(.caption2).foregroundStyle(.secondary)

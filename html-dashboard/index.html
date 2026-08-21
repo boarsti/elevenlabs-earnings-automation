@@ -188,6 +188,7 @@
         <p id="thisWeekUsdPrev" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="thisWeekEurEstimate" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="currentTotalValue" class="text-xs muted font-num mt-0.5">&nbsp;</p>
+        <p id="restValue" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="bestWeekRecord" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="weekProjection" class="text-xs muted font-num mt-0.5">&nbsp;</p>
       </div>
@@ -962,6 +963,18 @@ function render(data) {
   const currentTotalEl = document.getElementById("currentTotalValue");
   const currentTotalEur = data.fxRateUsdEur ? data.currentPeriodUsd * data.fxRateUsdEur : null;
   currentTotalEl.textContent = `Aktueller Gesamtwert: ${fmtUsd(data.currentPeriodUsd)}${currentTotalEur !== null ? ` (~${fmtEur(currentTotalEur)})` : ""}`;
+
+  // Startwert: das Guthaben, das beim letzten woechentlichen Rollover auf dem
+  // ElevenLabs-Konto STEHEN BLIEB und NICHT ausgezahlt wurde (Nutzer-Anmerkung
+  // 21.08.2026: "das ist der Startwert, den Elevenlabs willkuerlich stehen laesst
+  // und nicht auszahlt") - data.weekStartBalanceUsd, direkt von der Bruecke
+  // geliefert (verifiziert: currentPeriodUsd = weekStartBalanceUsd + thisWeekUsdNet).
+  // War bisher nirgends sichtbar, obwohl es den "Aktueller Gesamtwert"-Betrag
+  // erklaert, der sonst hoeher wirkt als "Diese Woche".
+  const restEl = document.getElementById("restValue");
+  const restUsd = data.weekStartBalanceUsd ?? 0;
+  const restEur = data.fxRateUsdEur ? restUsd * data.fxRateUsdEur : null;
+  restEl.textContent = `Startwert (nicht ausgezahlt): ~${fmtUsd(restUsd)}${restEur !== null ? ` (~${fmtEur(restEur)})` : ""}`;
 
   // Rekorde + Prognose (Insights, Nutzer-Feedback 19.08.2026)
   const { bestDay, bestWeek } = computeRecords(data);
