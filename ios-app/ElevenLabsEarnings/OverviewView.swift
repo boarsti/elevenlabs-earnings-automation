@@ -27,14 +27,10 @@ struct OverviewView: View {
 
                 HStack(spacing: 12) {
                     compactCard(title: "Diese Woche", value: fmtUsd(data.thisWeekUsdNet), border: trendColor(data.thisWeekVsLastWeekPct)) {
-                        // "gleicher Zeitraum" statt nur "Vorwoche" (Nutzer-Korrektur
-                        // 21.08.2026, App-Sync mit dem HTML-Dashboard): macht explizit,
-                        // dass hier der Vorwochenwert zum exakt gleichen relativen
-                        // Zeitpunkt gemeint ist, nicht die volle Vorwochensumme.
-                        CompareLine(
-                            label: "Vorwoche gleicher Zeitraum", value: data.lastWeekUsdSameOffset.map(fmtUsd),
-                            color: trendColorOrSecondary(data.lastWeekUsdSameOffset.map { data.thisWeekUsdNet - $0 })
-                        )
+                        // Reihenfolge nach Nutzer-Anforderung 21.08.2026 (App-Sync mit dem
+                        // HTML-Dashboard Feld2): "bis jetzt ca." + "aktuell gesamt" nach
+                        // oben, "Vorwoche gleicher Zeitraum" an 3. Stelle, "Rekord Woche"
+                        // ganz unten.
                         if data.fxRateUsdEur > 0 {
                             Text("bis jetzt ca. \(fmtEur(data.thisWeekUsdNet * data.fxRateUsdEur))")
                                 .font(.caption2).foregroundStyle(Brand.amber)
@@ -48,6 +44,14 @@ struct OverviewView: View {
                         // vorgang ins Sheet.
                         Text("aktuell gesamt: \(fmtUsd(data.currentPeriodUsd))\(data.fxRateUsdEur > 0 ? " (~\(fmtEur(data.currentPeriodUsd * data.fxRateUsdEur)))" : "")")
                             .font(.caption2).foregroundStyle(.secondary)
+                        // "gleicher Zeitraum" statt nur "Vorwoche" (Nutzer-Korrektur
+                        // 21.08.2026, App-Sync mit dem HTML-Dashboard): macht explizit,
+                        // dass hier der Vorwochenwert zum exakt gleichen relativen
+                        // Zeitpunkt gemeint ist, nicht die volle Vorwochensumme.
+                        CompareLine(
+                            label: "Vorwoche gleicher Zeitraum", value: data.lastWeekUsdSameOffset.map(fmtUsd),
+                            color: trendColorOrSecondary(data.lastWeekUsdSameOffset.map { data.thisWeekUsdNet - $0 })
+                        )
                         // Startwert: das Guthaben, das beim letzten woechentlichen
                         // Rollover auf dem ElevenLabs-Konto stehen blieb und NICHT
                         // ausgezahlt wurde (Nutzer-Anmerkung 21.08.2026: "das ist der
@@ -55,10 +59,6 @@ struct OverviewView: View {
                         // auszahlt"). data.weekStartBalanceUsd, direkt von der Bruecke.
                         if let weekStart = data.weekStartBalanceUsd {
                             Text("Startwert (nicht ausgezahlt): ~\(fmtUsd(weekStart))\(data.fxRateUsdEur > 0 ? " (~\(fmtEur(weekStart * data.fxRateUsdEur)))" : "")")
-                                .font(.caption2).foregroundStyle(.secondary)
-                        }
-                        if let bestWeek = records.bestWeek {
-                            Text("Rekord Woche: \(fmtEur(bestWeek.eur)) (\(formatShortDateYY(bestWeek.weekStart)))")
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                         // computeWeekProjection() liefert den gesamten hochgerechneten
@@ -72,6 +72,10 @@ struct OverviewView: View {
                             let dateLabel = data.nextReadoutEstimateIso.map(formatShortDateYY) ?? "Wochenende"
                             Text("Progn. vorauss. bis \(dateLabel)\n~\(fmtUsd(projection))\(eurPart)")
                                 .font(.caption2).foregroundStyle(Brand.blue)
+                        }
+                        if let bestWeek = records.bestWeek {
+                            Text("Rekord Woche: \(fmtEur(bestWeek.eur)) (\(formatShortDateYY(bestWeek.weekStart)))")
+                                .font(.caption2).foregroundStyle(.secondary)
                         }
                     }
                     compactCard(title: "Ø pro Tag", value: fmtUsd(data.avgDailyUsd), border: nil) {
@@ -90,6 +94,23 @@ struct OverviewView: View {
                         if let projection = computeWeekProjection(data) {
                             Text("Prognose Ø/Tag (Woche): ~\(fmtUsd(projection / 7))")
                                 .font(.caption2).foregroundStyle(Brand.blue)
+                        }
+                        // Langfristige Ø/Tag-Vergleiche (Nutzer-Anforderung 21.08.2026,
+                        // App-Sync mit dem HTML-Dashboard Feld3): mit Trend-Prozent
+                        // ggü. dem aktuellen Wochendurchschnitt data.avgDailyUsd.
+                        if let avg3m = computeAvgDailyOverDays(data.history.daily, days: 90) {
+                            CompareLine(
+                                label: "Ø/Tag letzte 3 Monate",
+                                value: "\(fmtUsd(avg3m))\(longTermTrendSuffix(current: data.avgDailyUsd, longTerm: avg3m))",
+                                color: trendColorOrSecondary(data.avgDailyUsd.map { $0 - avg3m })
+                            )
+                        }
+                        if let avg12m = computeAvgDailyOverDays(data.history.daily, days: 365) {
+                            CompareLine(
+                                label: "Ø/Tag 12 Monate",
+                                value: "\(fmtUsd(avg12m))\(longTermTrendSuffix(current: data.avgDailyUsd, longTerm: avg12m))",
+                                color: trendColorOrSecondary(data.avgDailyUsd.map { $0 - avg12m })
+                            )
                         }
                     }
                 }
@@ -144,6 +165,15 @@ struct OverviewView: View {
 
     private func trendColorOrSecondary(_ value: Double?) -> Color {
         trendColor(value) ?? .secondary
+    }
+
+    /// "(▲ 5%)"/"(▼ 5%)"-Anhaengsel fuer die Langzeit-Ø/Tag-Zeilen (App-Sync mit dem
+    /// HTML-Dashboard Feld3, Nutzer-Anforderung 21.08.2026).
+    private func longTermTrendSuffix(current: Double?, longTerm: Double) -> String {
+        guard let current, longTerm != 0 else { return "" }
+        let pct = ((current - longTerm) / longTerm) * 100
+        let up = pct >= 0
+        return " (\(up ? "▲" : "▼") \(String(format: "%.0f", abs(pct)))%)"
     }
 
     /// Heutiges Datum minus 1 Kalenderjahr, ausgeschrieben ("21.08.2025") - fuer das

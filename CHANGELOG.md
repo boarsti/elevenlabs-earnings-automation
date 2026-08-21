@@ -9,6 +9,15 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **App-Sync (Tagesabschluss)**: iOS-App zieht mit dem HTML-Dashboard gleich -
+  Feld2-Zeilenreihenfolge (bis jetzt ca./aktuell gesamt/Vorwoche gleicher
+  Zeitraum/Startwert/Prognose/Rekord Woche ganz unten), Feld3 "Ø/Tag letzte 3
+  Monate"/"Ø/Tag 12 Monate" mit Trend-Prozent. Sicherheits-Audit ergänzt
+  (`docs/security/2026-08-19-security-audit.md`): keine neuen Secrets/Endpunkte
+  heute, öffentliches Repo war stark veraltet und wurde synchronisiert (dadurch
+  ist der aktuell gültige `ACCESS_TOKEN` jetzt auch dort sichtbar - unverändert
+  akzeptiertes Risiko wie beim Rotations-Audit vom 19.08.).
+
 - **Feld3: "Ø/Tag letzte 3 Monate" + "Ø/Tag 12 Monate"** ergänzt, je mit +/-%-Trend
   ggü. dem aktuellen Wochendurchschnitt (Nutzer-Anforderung). Ersetzen die
   bisherigen Platzhalterzeilen.

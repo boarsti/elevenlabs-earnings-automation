@@ -38,6 +38,22 @@ func isoWeekYearKey(_ date: Date) -> String {
     return "\(year)-W\(String(format: "%02d", week))"
 }
 
+// MARK: - Langzeit-Durchschnitte
+
+/// Durchschnittlicher Tagesumsatz (USD) ueber die letzten "days" Tage (Nutzer-
+/// Anforderung 21.08.2026: "Ø/Tag letzte 3 Monate"/"Ø/Tag 12 Monate" in Feld3,
+/// App-Sync mit dem HTML-Dashboard computeAvgDailyOverDays()).
+func computeAvgDailyOverDays(_ daily: [EarningsData.DailyPoint], days: Int) -> Double? {
+    let cutoff = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date()
+    let formatter = DateFormatter()
+    formatter.dateFormat = "yyyy-MM-dd"
+    formatter.timeZone = TimeZone(identifier: "Europe/Berlin")
+    let cutoffIso = formatter.string(from: cutoff)
+    let vals = daily.compactMap { $0.date >= cutoffIso ? $0.tagesumsatzUsd : nil }
+    guard !vals.isEmpty else { return nil }
+    return vals.reduce(0, +) / Double(vals.count)
+}
+
 // MARK: - Rekorde
 
 struct Records {

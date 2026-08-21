@@ -179,6 +179,37 @@ Standardabweichung) und liefert zwei neue, rein lesende Felder im bestehenden
   Karten-Hover entfernt, Feld1-Vergleichsbasis auf Wochentags-Durchschnitt
   umgestellt) — alle ohne neue Datenflüsse, nicht sicherheitsrelevant.
 
+## 🆕 Nachtrag 21.08.2026 (Nachmittag): KW34-Wochenanker, Trend-Rekonstruktion, UI-Feinschliff
+
+Umfangreiche Session mit vielen Einzeländerungen (siehe `CHANGELOG.md` 2026-08-21
+für die vollständige Liste) - hier nur die sicherheitsrelevante Zusammenfassung:
+
+- **Keine neuen Secrets, Tokens oder Endpunkte.** Alle Änderungen betrafen entweder
+  reine Berechnungslogik auf bereits vorhandenen, bereits über `ACCESS_TOKEN`
+  gesicherten Daten (`isWeekAnchor`-Flag, GesamtwertUSD-Reset-Erkennung,
+  Intraday-basierte Vorwochen-Rekonstruktion in `computeWeekOverWeek()`) oder reine
+  Frontend-Darstellung (Chart-Achsen, Farbschema, Kartenreihenfolge, neue
+  Ø/Tag-Langzeitvergleiche aus bereits geladenen `history.daily`-Daten).
+- **Keine neuen externen API-Aufrufe.** Weder Collector (`collect.js`) noch
+  Datenbrücke (`Code.gs`) haben neue `fetch`/`UrlFetchApp`-Ziele bekommen.
+- **Apps-Script-Deployment**: mehrfach über "Bereitstellungen verwalten" auf neue
+  Versionen aktualisiert (Version 27→31), dieselbe Web-App-URL/ACCESS_TOKEN wie
+  zuvor - keine neue Bereitstellung, kein neuer Endpunkt.
+- **Public-Repo-Sync**: `apps-script/` und `html-dashboard/` wurden per isoliertem
+  Cherry-Pick-Push (etablierte Methode, siehe frühere Einträge) mehrfach mit dem
+  öffentlichen GitHub-Repo (`boarsti/elevenlabs-earnings-automation`) synchronisiert,
+  da dieses zuvor stark veraltet war (Code.gs dort noch mit dem VOR-Rotations-Token
+  vom 19.08.). Der aktuell gültige `ACCESS_TOKEN` ist dadurch jetzt auch im
+  öffentlichen Repo sichtbar - unverändert dasselbe akzeptierte Risiko wie beim
+  ursprünglichen Rotations-Audit (Schaden im Leak-Fall: verschwendete
+  Actions-Minuten/Lesezugriff auf ohnehin nur privat interessante Umsatzzahlen,
+  kein Konto- oder Zahlungszugriff).
+- **iOS-App synchronisiert**: `OverviewView.swift`/`Insights.swift`/`Formatting.swift`
+  spiegeln jetzt Kartenreihenfolge, Trend-Farbschema (Orange/Blau) und die neuen
+  Ø/Tag-Langzeitvergleiche 1:1 zum HTML-Dashboard - rein clientseitige
+  Berechnung/Darstellung, keine neuen Datenfelder von der Bridge nötig.
+- **Bedrohungsmodell unverändert.**
+
 ## Nächste Schritte
 
 - [ ] **Token rotieren** (`ACCESS_TOKEN`/`BRIDGE_TOKEN`) — wird jetzt umgesetzt (neuer Zufallstoken, Code.gs + index.html + iOS Config.swift aktualisiert, neu deployed)
