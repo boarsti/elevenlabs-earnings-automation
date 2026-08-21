@@ -9,6 +9,10 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Feld2-Prognose: Zeilenumbruch + volles Datum**: "Progn. vorauss. bis
+  26.08.2026" steht jetzt in eigener Zeile über dem Betrag (Nutzer-Feedback),
+  Datum ausgeschrieben mit Jahr (TT.MM.JJJJ) statt nur TT.MM.
+  ([ec4b58a](../../commit/ec4b58a))
 - **Feld2-Prognose nutzt geschätztes nächstes Ablesezeitpunkt statt starrer
   7-Tage-Annahme**: "Prognose bis Wochenende" nahm bisher schlicht
   `readoutTimeWeekly + 7 Tage` an. Gemeinsame Analyse aller 75 historischen
