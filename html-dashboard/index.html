@@ -166,7 +166,8 @@
       </div>
 
       <div class="flex flex-col items-end text-right gap-0.5 justify-self-end">
-        <p id="readoutLabel" class="text-xs muted font-num">Ablesezeit diese Woche: —</p>
+        <p id="readoutLabel" class="text-xs muted font-num">abgelesen diese KW: —</p>
+        <p id="startValueHeader" class="text-xs muted font-num">Startwert: —</p>
         <div class="flex items-center gap-2">
           <p id="lastDataPointLabel" class="text-xs font-num font-medium muted">Letzter Datenpunkt: —</p>
           <button id="refreshBtn" class="text-sm muted" style="line-height:1;" title="Jetzt neu von der Bridge abfragen">↻</button>
@@ -179,8 +180,16 @@
       <div id="cardSinceYesterday" class="card p-3 text-center">
         <p id="sinceLabel" class="text-xs muted mb-0.5 font-medium">Seit gestern</p>
         <p id="sinceYesterday" class="text-3xl font-display font-black font-num">0,00 $</p>
+        <!-- Leerzeile vor "Rekord Tag" (Nutzer-Anforderung 21.08.2026). -->
+        <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;</p>
         <p id="bestDayRecord" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="sinceYesterdayVsLastYear" class="text-xs muted font-num mt-0.5">&nbsp;</p>
+        <!-- Platzhalterzeile, damit Feld1 optisch dieselbe Hoehe wie Feld2 hat und
+             die Zeilen ueber alle drei Karten hinweg auf gleicher Hoehe liegen
+             (Nutzer-Anforderung 21.08.2026: "Feld1 bis Feld2 in der Horizontalen
+             optisch miteinander ausrichten"). -->
+        <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;</p>
+        <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;<br>&nbsp;</p>
       </div>
       <div class="card p-3 text-center">
         <p class="text-xs muted mb-0.5 font-medium">Diese Woche</p>
@@ -188,7 +197,6 @@
         <p id="thisWeekUsdPrev" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="thisWeekEurEstimate" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="currentTotalValue" class="text-xs muted font-num mt-0.5">&nbsp;</p>
-        <p id="restValue" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="bestWeekRecord" class="text-xs muted font-num mt-0.5">&nbsp;</p>
         <p id="weekProjection" class="text-xs muted font-num mt-0.5">&nbsp;</p>
       </div>
@@ -201,6 +209,10 @@
              als letzte Zeile) - Nutzer-Feedback 20.08.2026: "muss ganz runter ...
              so dass es optisch wie Feld2 aufgeteilt ist". -->
         <p id="avgDailyProjection" class="text-xs font-num mt-0.5">&nbsp;</p>
+        <!-- Platzhalterzeilen fuer Zeilenausrichtung mit Feld2 (Nutzer-Anforderung
+             21.08.2026, siehe Feld1 oben fuer denselben Grund). -->
+        <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;</p>
+        <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;<br>&nbsp;</p>
       </div>
     </section>
 
@@ -414,6 +426,17 @@ function fmtDateTime(iso) {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso; // Fallback: rohen Wert zeigen statt "Invalid Date"
   return d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+// Kurzform "TT.MM. HH:MM" (ohne Jahr, ohne Komma) fuer die Kopfzeile (Nutzer-
+// Anforderung 21.08.2026: Header-Zeile "abgelesen diese KW" kuerzen, da dort
+// jetzt zusaetzlich der Startwert Platz braucht).
+function fmtShortDateTime(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "—";
+  const datePart = d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit" });
+  const timePart = d.toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+  return `${datePart} ${timePart}`;
 }
 // Ausgeschriebene Form "TT.MM.JJJJ" fuer das Ableseschaetzdatum in Feld2 (Nutzer-
 // Anforderung 21.08.2026: "Progn. vorauss. bis (Ableseschaetzdatum)" statt "bis
@@ -865,7 +888,13 @@ document.addEventListener("click", (e) => {
 
 function render(data) {
   latestData = data;
-  document.getElementById("readoutLabel").textContent = `Ablesezeit diese Woche: ${fmtDateTime(data.readoutTimeWeekly)}`;
+  document.getElementById("readoutLabel").textContent = `abgelesen diese KW: ${fmtShortDateTime(data.readoutTimeWeekly)}`;
+  // Startwert (von ElevenLabs beim letzten Rollover nicht ausgezahltes Restguthaben)
+  // in den Header verschoben statt in Feld2 (Nutzer-Anforderung 21.08.2026: "Feld2
+  // ist zu hoch und zu voll"). Aufgerundet auf ganze Dollar (Nutzer-Anforderung:
+  // "aufrunden").
+  document.getElementById("startValueHeader").textContent =
+    `Startwert: ${Math.ceil(data.weekStartBalanceUsd ?? 0)} $`;
   document.getElementById("sinceLabel").textContent = fmtSinceLabel(data);
   document.getElementById("sinceYesterday").textContent = fmtUsd(data.sinceYesterdayUsd);
   const dayVsRecent = computeDayVsRecentSameWeekday(data);
@@ -918,7 +947,7 @@ function render(data) {
   document.getElementById("thisYearEur").textContent = fmtEur(data.thisYearEur);
   document.getElementById("thisYearEurPrev").textContent =
     data.lastYearEurSamePeriod !== null && data.lastYearEurSamePeriod !== undefined
-      ? `Vorjahr (bis hierhin): ${fmtEur(data.lastYearEurSamePeriod)}`
+      ? `Vergleich ${new Date().getFullYear() - 1} bis heute: ${fmtEur(data.lastYearEurSamePeriod)}`
       : " ";
   applyTrendText("thisYearEurPrev", data.lastYearEurSamePeriod !== null && data.lastYearEurSamePeriod !== undefined
     ? data.thisYearEur - data.lastYearEurSamePeriod : null);
@@ -963,18 +992,6 @@ function render(data) {
   const currentTotalEl = document.getElementById("currentTotalValue");
   const currentTotalEur = data.fxRateUsdEur ? data.currentPeriodUsd * data.fxRateUsdEur : null;
   currentTotalEl.textContent = `Aktueller Gesamtwert: ${fmtUsd(data.currentPeriodUsd)}${currentTotalEur !== null ? ` (~${fmtEur(currentTotalEur)})` : ""}`;
-
-  // Startwert: das Guthaben, das beim letzten woechentlichen Rollover auf dem
-  // ElevenLabs-Konto STEHEN BLIEB und NICHT ausgezahlt wurde (Nutzer-Anmerkung
-  // 21.08.2026: "das ist der Startwert, den Elevenlabs willkuerlich stehen laesst
-  // und nicht auszahlt") - data.weekStartBalanceUsd, direkt von der Bruecke
-  // geliefert (verifiziert: currentPeriodUsd = weekStartBalanceUsd + thisWeekUsdNet).
-  // War bisher nirgends sichtbar, obwohl es den "Aktueller Gesamtwert"-Betrag
-  // erklaert, der sonst hoeher wirkt als "Diese Woche".
-  const restEl = document.getElementById("restValue");
-  const restUsd = data.weekStartBalanceUsd ?? 0;
-  const restEur = data.fxRateUsdEur ? restUsd * data.fxRateUsdEur : null;
-  restEl.textContent = `Startwert (nicht ausgezahlt): ~${fmtUsd(restUsd)}${restEur !== null ? ` (~${fmtEur(restEur)})` : ""}`;
 
   // Rekorde + Prognose (Insights, Nutzer-Feedback 19.08.2026)
   const { bestDay, bestWeek } = computeRecords(data);

@@ -116,7 +116,7 @@ struct OverviewView: View {
                         title: "Dieses Jahr (EUR)",
                         value: fmtEur(data.thisYearEur),
                         pill: nil,
-                        compareLabel: "Vorjahr (bis hierhin)",
+                        compareLabel: "Vergleich \(Calendar.current.component(.year, from: Date()) - 1) bis heute",
                         compareValue: data.lastYearEurSamePeriod.map(fmtEur),
                         trend: data.lastYearEurSamePeriod.map { data.thisYearEur - $0 }
                     )
