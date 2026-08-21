@@ -9,6 +9,33 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Wochenchart: Tageswerte zeigen jetzt Tagesbeginn statt Tagesende, alle 7
+  Labels sichtbar, redundante Ankerlinie entfernt**: Nutzer-Feedback "gestern um
+  11:59 stand der Wert doch nicht bei 194,3!! das ist doch falsch" - `daily[i].usd`
+  (GesamtwertUSD) ist die LETZTE Ablesung innerhalb eines Abrechnungstags, also
+  naeher am Tagesende als am -beginn, obwohl das Tages-Label den Beginn (11:59)
+  suggeriert. `buildWeekCompare()` nutzt fuer die aktuelle Woche jetzt den ersten
+  Intraday-Messwert ab der jeweiligen taeglichen Ablesezeit (echter Stand bei
+  Tagesbeginn), mit Sicherheitsabstand (max. 2 Tage Luecke), damit z.B. die
+  Vorjahreswoche (ohne Intraday-Abdeckung) nicht faelschlich auf den
+  allerersten 2026er-Messwert matcht (das hatte die Vorjahreslinie kurzzeitig
+  komplett flach gezeichnet). Ausserdem: x-Achse zeigt jetzt immer alle 7
+  Wochentage inkl. noch nicht erreichter Tage (vorher fehlten die, Nutzer-
+  Feedback "warum fehlen die naechsten Datumsangaben"); die separate gepunktete
+  11:59-Ankerlinie wieder entfernt (lag exakt auf der ohnehin vorhandenen
+  Gitternetzlinie und war dadurch nur verwirrend doppelt, Nutzer-Feedback "warum
+  ist jetzt die Tages-0:00-Uhr-Linie orange... alles nicht klar auf den ersten
+  Blick").
+- **"Vorwoche" → "Vorwoche gleicher Zeitraum:"** in Feld2/Feld3 (Dashboard + iOS):
+  macht explizit, dass der Vergleichswert zum exakt gleichen relativen Zeitpunkt
+  der Vorwoche gehoert, nicht die volle Vorwochensumme.
+- **Kompakte Datumsangaben mit 2-stelligem statt fehlendem/4-stelligem Jahr**:
+  "Rekord Tag"/"Rekord Woche" zeigten bisher gar kein Jahr ("29.01"), "Progn.
+  bis" das volle Jahr ("26.08.2026") - jetzt einheitlich "TT.MM.JJ" (neue Helfer
+  `fmtShortDateYY()`/`formatShortDateYY()`, Dashboard + iOS).
+- **"ggü. Ø letzte 8 Fr" → "... 8 Freitage"**: Nutzer-Feedback "was heisst 8 Fr?"
+  - Wochentags-Kuerzel neben einer Zahl war missverstaendlich, jetzt ausgeschrieben
+    im Plural (Dashboard + iOS).
 - **Feld2-Großzahl orange**: Nutzer-Feedback "die große Zahl in Feld2 muss orange
   sein" - `text-amber` ergänzt (war zuvor als einziges der drei Kopf-Felder weiß).
 - **Y-Achsen-Beschriftung an allen Verlaufs-Koordinatensystemen**: Nutzer-Feedback "Es

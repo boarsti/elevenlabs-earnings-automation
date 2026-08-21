@@ -27,8 +27,12 @@ struct OverviewView: View {
 
                 HStack(spacing: 12) {
                     compactCard(title: "Diese Woche", value: fmtUsd(data.thisWeekUsdNet), border: trendColor(data.thisWeekVsLastWeekPct)) {
+                        // "gleicher Zeitraum" statt nur "Vorwoche" (Nutzer-Korrektur
+                        // 21.08.2026, App-Sync mit dem HTML-Dashboard): macht explizit,
+                        // dass hier der Vorwochenwert zum exakt gleichen relativen
+                        // Zeitpunkt gemeint ist, nicht die volle Vorwochensumme.
                         CompareLine(
-                            label: "Vorwoche", value: data.lastWeekUsdSameOffset.map(fmtUsd),
+                            label: "Vorwoche gleicher Zeitraum", value: data.lastWeekUsdSameOffset.map(fmtUsd),
                             color: trendColorOrSecondary(data.lastWeekUsdSameOffset.map { data.thisWeekUsdNet - $0 })
                         )
                         if data.fxRateUsdEur > 0 {
@@ -54,7 +58,7 @@ struct OverviewView: View {
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                         if let bestWeek = records.bestWeek {
-                            Text("Rekord Woche: \(fmtEur(bestWeek.eur)) (\(formatReadoutDateTime(bestWeek.weekStart).prefix(5)))")
+                            Text("Rekord Woche: \(fmtEur(bestWeek.eur)) (\(formatShortDateYY(bestWeek.weekStart)))")
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                         // computeWeekProjection() liefert den gesamten hochgerechneten
@@ -65,14 +69,14 @@ struct OverviewView: View {
                         // 21.08.2026, App-Sync mit dem HTML-Dashboard Feld2).
                         if let projection = computeWeekProjection(data) {
                             let eurPart = data.fxRateUsdEur > 0 ? " (~\(fmtEur(projection * data.fxRateUsdEur)))" : ""
-                            let dateLabel = data.nextReadoutEstimateIso.flatMap(formatFullDate) ?? "Wochenende"
+                            let dateLabel = data.nextReadoutEstimateIso.map(formatShortDateYY) ?? "Wochenende"
                             Text("Progn. vorauss. bis \(dateLabel)\n~\(fmtUsd(projection))\(eurPart)")
                                 .font(.caption2).foregroundStyle(Brand.blue)
                         }
                     }
                     compactCard(title: "Ø pro Tag", value: fmtUsd(data.avgDailyUsd), border: nil) {
                         CompareLine(
-                            label: "Vorwoche", value: data.lastWeekAvgDailyUsd.map(fmtUsd),
+                            label: "Vorwoche gleicher Zeitraum", value: data.lastWeekAvgDailyUsd.map(fmtUsd),
                             color: trendColorOrSecondary(
                                 (data.avgDailyUsd != nil && data.lastWeekAvgDailyUsd != nil) ? data.avgDailyUsd! - data.lastWeekAvgDailyUsd! : nil
                             )
@@ -183,7 +187,7 @@ struct OverviewView: View {
                 .foregroundStyle(.white)
                 .contentTransition(.numericText())
             if let bestDay = records.bestDay, let t = bestDay.tagesumsatzUsd {
-                Text("Rekord Tag: \(fmtUsd(t)) (\(formatReadoutDateTime(bestDay.date).prefix(5)))")
+                Text("Rekord Tag: \(fmtUsd(t)) (\(formatShortDateYY(bestDay.date)))")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }

@@ -181,7 +181,9 @@ func computeDayVsRecentSameWeekday(_ data: EarningsData) -> DayVsRecentSameWeekd
     let avg = sameWeekdayEntries.compactMap { $0.tagesumsatzUsd }.reduce(0, +) / Double(sameWeekdayEntries.count)
     guard avg != 0 else { return nil }
     let pct = ((data.sinceYesterdayUsd - avg) / avg) * 100
-    let weekdayNames = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"]
+    // Ausgeschriebener Plural statt Kuerzel (Nutzer-Feedback 21.08.2026, App-Sync mit
+    // dem HTML-Dashboard: "8 Fr" war neben einer Zahl missverstaendlich).
+    let weekdayNames = ["Sonntage", "Montage", "Dienstage", "Mittwoche", "Donnerstage", "Freitage", "Samstage"]
     return DayVsRecentSameWeekday(pct: pct, count: sameWeekdayEntries.count, weekdayLabel: weekdayNames[todayWeekday - 1])
 }
 

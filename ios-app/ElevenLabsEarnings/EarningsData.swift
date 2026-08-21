@@ -129,15 +129,15 @@ func parseIso(_ iso: String) -> Date? {
     return f2.date(from: iso)
 }
 
-/// Formatiert einen ISO-Zeitstempel als volles deutsches Datum ("26.08.2026") - fuer
-/// das Ableseschaetzdatum in der Prognose-Zeile (Nutzer-Anforderung 21.08.2026, App-
-/// Sync mit dem HTML-Dashboard, spiegelt fmtFullDate() dort 1:1).
-func formatFullDate(_ iso: String) -> String? {
-    guard let date = parseIso(iso) else { return nil }
+/// Kurzform "TT.MM.JJ" (2-stelliges Jahr) fuer knappe Klammer-/Inline-Angaben wie
+/// "Rekord Tag"/"Rekord Woche"/"Progn. bis" (Nutzer-Korrektur 21.08.2026, App-Sync
+/// mit dem HTML-Dashboard: spiegelt fmtShortDateYY() dort 1:1).
+func formatShortDateYY(_ iso: String) -> String {
+    guard let date = parseIso(iso) else { return iso.isEmpty ? "—" : iso }
     let out = DateFormatter()
     out.locale = Locale(identifier: "de_DE")
     out.timeZone = TimeZone(identifier: "Europe/Berlin")
-    out.dateFormat = "dd.MM.yyyy"
+    out.dateFormat = "dd.MM.yy"
     return out.string(from: date)
 }
 
