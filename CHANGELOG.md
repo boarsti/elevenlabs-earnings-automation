@@ -9,6 +9,24 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Trend-Farbschema vereinheitlicht: Grün = Anstieg, Amber-Deep = Rückgang,
+  überall**: Nutzer-Feedback "die Welle im Header ist bei Negativtrend blau und
+  bei Aufwärtstrend orange, das ist falsch" - `TREND_UP_COLOR`/`TREND_DOWN_COLOR`
+  (Dashboard) und `trendColor()` (iOS) nutzten bisher ein "heiß/kalt"-Schema
+  (Orange=Anstieg, Blau=Rückgang), das mit dem separaten Grün/Amber-Deep-Schema
+  des Header-Sparkline-Pfeils inkonsistent war. Jetzt einheitlich Grün/Amber-Deep
+  überall (Feld4-6-Pillen, Tabellenzeilen, Header-Sparkline). Die eine Stelle, die
+  die alte Amber-Farbe als reine Hervorhebung (nicht als Trend) nutzte ("bis jetzt
+  ca."-Zeile in Feld2), bekam einen eigenen Farbwert, damit sie nicht fälschlich
+  grün wird.
+- **Y-Achsen ohne Nachkommastellen**: Nutzer-Feedback "die Kommas und Kommastellen
+  in der y-Achse löschen, das nimmt zu viel Platz weg" - neue `fmtUsdAxis()`/
+  `fmtEurAxis()` runden auf ganze Zahlen, die großen Kartenwerte behalten weiterhin
+  2 Nachkommastellen.
+- **"11:59"-Beschriftung über der ersten Ankerlinie im Wochenchart**: kommt live aus
+  `readoutTimeWeekly`, passt sich also automatisch an, falls sich der wöchentliche
+  Ablesezeitpunkt verschiebt.
+
 - **Wochenchart: x-Achse zurück auf Kalendertag (0:00), Datenpunkte + 11:59-Linie
   bleiben versetzt**: Nutzer-Entscheidung nach laengerer Klaerung (siehe Chat) - die
   x-Achse ist wieder kalendertag-verankert (0:00-Raster, Datumslabel = Kalendertag,

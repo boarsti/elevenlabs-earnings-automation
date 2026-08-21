@@ -7,11 +7,13 @@ import SwiftUI
 
 // MARK: - Trend-Farbcodierung
 
-/// Konsequentes Farbschema "heiss/kalt": Orange = Anstieg, Blau = Rueckgang - identisch
-/// zum HTML-Dashboard (TREND_UP_COLOR / TREND_DOWN_COLOR).
+/// Bugfix (21.08.2026, Nutzer-Feedback: "die Welle im Header ist bei Negativtrend
+/// blau und bei Aufwaertstrend orange, das ist falsch") - identisch zum HTML-
+/// Dashboard (TREND_UP_COLOR / TREND_DOWN_COLOR): Gruen = Anstieg, Amber-Deep = Rueckgang,
+/// vereinheitlicht mit dem Sparkline-Pfeil (der schon immer Brand.success/amberDeep nutzte).
 func trendColor(_ value: Double?) -> Color? {
     guard let value else { return nil }
-    return value >= 0 ? Brand.amber : Brand.blue
+    return value >= 0 ? Brand.success : Brand.amberDeep
 }
 
 // MARK: - ISO-Kalenderwoche
