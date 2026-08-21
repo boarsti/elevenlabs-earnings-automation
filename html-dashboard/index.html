@@ -46,6 +46,15 @@
   .font-num { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
   .range-btn { transition: background-color 0.15s ease, color 0.15s ease; }
   .range-btn.bg-amber { box-shadow: 0 2px 8px rgba(255, 138, 31, 0.35); }
+  /* Label-links/Wert-rechts-Zeilenschema fuer die Karten-Unterzeilen (Nutzer-
+     Anforderung 21.08.2026: "Text vorne Zeile fuer Zeile linksbuendig ... rechts
+     dann auch rechtsbuendig" - vorher war jede Zeile ein einzelner zentrierter
+     String, dadurch wirkten die Karten "unuebersichtlich"). gap haelt den
+     Mindestabstand auch an der engsten Stelle sichtbar; label truncated per
+     Ellipsis, falls eine Karte extrem schmal wird, statt den Wert zu verdraengen. */
+  .info-row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+  .info-row > .info-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .info-row > .info-value { white-space: nowrap; text-align: right; }
   :root {
     --card-bg: #ffffff;
     --card-border: #e7e9f4;
@@ -177,42 +186,75 @@
     </header>
 
     <section class="grid grid-cols-1 md:grid-cols-3 gap-3">
-      <div id="cardSinceYesterday" class="card p-3 text-center">
-        <p id="sinceLabel" class="text-xs muted mb-0.5 font-medium">Seit gestern</p>
-        <p id="sinceYesterday" class="text-3xl font-display font-black font-num">0,00 $</p>
-        <!-- Leerzeile vor "Rekord Tag" (Nutzer-Anforderung 21.08.2026). -->
-        <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;</p>
-        <p id="bestDayRecord" class="text-xs muted font-num mt-0.5">&nbsp;</p>
-        <p id="sinceYesterdayVsLastYear" class="text-xs muted font-num mt-0.5">&nbsp;</p>
-        <!-- Platzhalterzeile, damit Feld1 optisch dieselbe Hoehe wie Feld2 hat und
+      <div id="cardSinceYesterday" class="card p-3">
+        <p id="sinceLabel" class="text-xs muted mb-0.5 font-medium text-center">Seit gestern</p>
+        <p id="sinceYesterday" class="text-3xl font-display font-black font-num text-center">0,00 $</p>
+        <!-- Abstand vor "Rekord Tag" (Nutzer-Anforderung 21.08.2026). -->
+        <div class="mt-2"></div>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span class="info-label muted">Rekord Tag</span>
+          <span id="bestDayRecord" class="info-value muted">&nbsp;</span>
+        </div>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span id="sinceYesterdayVsLastYearLabel" class="info-label muted">&nbsp;</span>
+          <span id="sinceYesterdayVsLastYear" class="info-value muted">&nbsp;</span>
+        </div>
+        <!-- Platzhalterzeilen, damit Feld1 optisch dieselbe Hoehe wie Feld2 hat und
              die Zeilen ueber alle drei Karten hinweg auf gleicher Hoehe liegen
              (Nutzer-Anforderung 21.08.2026: "Feld1 bis Feld2 in der Horizontalen
              optisch miteinander ausrichten"). -->
         <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;</p>
-        <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;<br>&nbsp;</p>
+        <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;</p>
+        <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;</p>
       </div>
-      <div class="card p-3 text-center">
-        <p class="text-xs muted mb-0.5 font-medium">Diese Woche</p>
-        <p id="thisWeekUsd" class="text-3xl font-display font-black font-num">0,00 $</p>
-        <p id="thisWeekUsdPrev" class="text-xs muted font-num mt-0.5">&nbsp;</p>
-        <p id="thisWeekEurEstimate" class="text-xs muted font-num mt-0.5">&nbsp;</p>
-        <p id="currentTotalValue" class="text-xs muted font-num mt-0.5">&nbsp;</p>
-        <p id="bestWeekRecord" class="text-xs muted font-num mt-0.5">&nbsp;</p>
-        <p id="weekProjection" class="text-xs muted font-num mt-0.5">&nbsp;</p>
+      <div class="card p-3">
+        <p class="text-xs muted mb-0.5 font-medium text-center">Diese Woche</p>
+        <p id="thisWeekUsd" class="text-3xl font-display font-black font-num text-center">0,00 $</p>
+        <div class="mt-2"></div>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span class="info-label muted">Vorwoche</span>
+          <span id="thisWeekUsdPrev" class="info-value muted">&nbsp;</span>
+        </div>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span class="info-label muted">bis jetzt ca.</span>
+          <span id="thisWeekEurEstimate" class="info-value muted">&nbsp;</span>
+        </div>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span class="info-label muted">aktuell gesamt</span>
+          <span id="currentTotalValue" class="info-value muted">&nbsp;</span>
+        </div>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span class="info-label muted">Rekord Woche</span>
+          <span id="bestWeekRecord" class="info-value muted">&nbsp;</span>
+        </div>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span id="weekProjectionLabel" class="info-label muted">&nbsp;</span>
+          <span id="weekProjection" class="info-value muted">&nbsp;</span>
+        </div>
       </div>
-      <div class="card p-3 text-center">
-        <p class="text-xs muted mb-0.5 font-medium">Ø pro Tag (diese Woche)</p>
-        <p id="avgDaily" class="text-3xl font-display font-black font-num">0,00 $</p>
-        <p id="avgDailyPrev" class="text-xs muted font-num mt-0.5">&nbsp;</p>
-        <p id="avgDailyBasis" class="text-xs muted font-num mt-0.5">&nbsp;</p>
+      <div class="card p-3">
+        <p class="text-xs muted mb-0.5 font-medium text-center">Ø pro Tag (diese Woche)</p>
+        <p id="avgDaily" class="text-3xl font-display font-black font-num text-center">0,00 $</p>
+        <div class="mt-2"></div>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span class="info-label muted">Vorwoche</span>
+          <span id="avgDailyPrev" class="info-value muted">&nbsp;</span>
+        </div>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span class="info-label muted">berechnet aus</span>
+          <span id="avgDailyBasis" class="info-value muted">&nbsp;</span>
+        </div>
         <!-- Ganz unten, analog zu Feld2 "Diese Woche" (dort steht die Prognose auch
              als letzte Zeile) - Nutzer-Feedback 20.08.2026: "muss ganz runter ...
              so dass es optisch wie Feld2 aufgeteilt ist". -->
-        <p id="avgDailyProjection" class="text-xs font-num mt-0.5">&nbsp;</p>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span class="info-label muted">Prognose Ø/Tag (Woche)</span>
+          <span id="avgDailyProjection" class="info-value muted">&nbsp;</span>
+        </div>
         <!-- Platzhalterzeilen fuer Zeilenausrichtung mit Feld2 (Nutzer-Anforderung
              21.08.2026, siehe Feld1 oben fuer denselben Grund). -->
         <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;</p>
-        <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;<br>&nbsp;</p>
+        <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;</p>
       </div>
     </section>
 
@@ -223,17 +265,26 @@
           <p id="thisWeekEur" class="text-xl font-semibold font-num">—</p>
           <span id="thisWeekPct" class="text-xs font-num font-semibold"></span>
         </div>
-        <p id="thisWeekEurPrev" class="text-xs muted font-num mt-0.5">&nbsp;</p>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span class="info-label muted">Vorwoche</span>
+          <span id="thisWeekEurPrev" class="info-value muted">&nbsp;</span>
+        </div>
       </div>
       <div id="cardMonth" class="card p-3">
         <p class="text-xs muted font-medium">Dieser Monat (EUR)</p>
         <p id="thisMonthEur" class="text-xl font-semibold font-num mt-0.5">—</p>
-        <p id="thisMonthEurPrev" class="text-xs muted font-num mt-0.5">&nbsp;</p>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span class="info-label muted">Vormonat</span>
+          <span id="thisMonthEurPrev" class="info-value muted">&nbsp;</span>
+        </div>
       </div>
       <div id="cardYear" class="card p-3">
         <p class="text-xs muted font-medium">Dieses Jahr (EUR)</p>
         <p id="thisYearEur" class="text-xl font-semibold font-num mt-0.5">—</p>
-        <p id="thisYearEurPrev" class="text-xs muted font-num mt-0.5">&nbsp;</p>
+        <div class="info-row text-xs font-num mt-0.5">
+          <span id="thisYearEurPrevLabel" class="info-label muted">&nbsp;</span>
+          <span id="thisYearEurPrev" class="info-value muted">&nbsp;</span>
+        </div>
       </div>
     </section>
 
@@ -898,8 +949,11 @@ function render(data) {
   document.getElementById("sinceLabel").textContent = fmtSinceLabel(data);
   document.getElementById("sinceYesterday").textContent = fmtUsd(data.sinceYesterdayUsd);
   const dayVsRecent = computeDayVsRecentSameWeekday(data);
+  document.getElementById("sinceYesterdayVsLastYearLabel").textContent = dayVsRecent
+    ? `ggü. Ø letzte ${dayVsRecent.count} ${dayVsRecent.weekdayLabel}`
+    : " ";
   document.getElementById("sinceYesterdayVsLastYear").textContent = dayVsRecent
-    ? `${dayVsRecent.pct >= 0 ? "▲" : "▼"} ${Math.abs(dayVsRecent.pct).toFixed(0)}% ggü. Ø letzte ${dayVsRecent.count} ${dayVsRecent.weekdayLabel}`
+    ? `${dayVsRecent.pct >= 0 ? "▲" : "▼"} ${Math.abs(dayVsRecent.pct).toFixed(0)}%`
     : " ";
   applyTrendText("sinceYesterdayVsLastYear", dayVsRecent ? dayVsRecent.pct : null);
   document.getElementById("thisWeekUsd").textContent = fmtUsd(data.thisWeekUsdNet);
@@ -907,14 +961,14 @@ function render(data) {
     data.avgDailyUsd === null || data.avgDailyUsd === undefined ? "—" : fmtUsd(data.avgDailyUsd);
   document.getElementById("thisWeekUsdPrev").textContent =
     data.lastWeekUsdSameOffset !== null && data.lastWeekUsdSameOffset !== undefined
-      ? `Vorwoche: ${fmtUsd(data.lastWeekUsdSameOffset)}`
-      : " ";
+      ? fmtUsd(data.lastWeekUsdSameOffset)
+      : "—";
   applyTrendText("thisWeekUsdPrev", data.lastWeekUsdSameOffset !== null && data.lastWeekUsdSameOffset !== undefined
     ? data.thisWeekUsdNet - data.lastWeekUsdSameOffset : null);
   document.getElementById("avgDailyPrev").textContent =
     data.lastWeekAvgDailyUsd !== null && data.lastWeekAvgDailyUsd !== undefined
-      ? `Vorwoche: ${fmtUsd(data.lastWeekAvgDailyUsd)}`
-      : " ";
+      ? fmtUsd(data.lastWeekAvgDailyUsd)
+      : "—";
   applyTrendText("avgDailyPrev", data.avgDailyUsd !== null && data.avgDailyUsd !== undefined
     && data.lastWeekAvgDailyUsd !== null && data.lastWeekAvgDailyUsd !== undefined
     ? data.avgDailyUsd - data.lastWeekAvgDailyUsd : null);
@@ -927,28 +981,30 @@ function render(data) {
     const elapsedHours = Math.floor((elapsedMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
     avgDailyBasisEl.textContent = `berechnet aus ${elapsedDays}T ${elapsedHours}Std`;
   } else {
-    avgDailyBasisEl.textContent = " ";
+    avgDailyBasisEl.textContent = "—";
   }
 
   document.getElementById("thisWeekEur").textContent = fmtEur(data.thisWeekEur);
   document.getElementById("thisWeekEurPrev").textContent =
     data.lastWeekEurDirect !== null && data.lastWeekEurDirect !== undefined
-      ? `Vorwoche: ${fmtEur(data.lastWeekEurDirect)}`
-      : " ";
+      ? fmtEur(data.lastWeekEurDirect)
+      : "—";
   applyTrendText("thisWeekEurPrev", data.lastWeekEurDirect !== null && data.lastWeekEurDirect !== undefined
     ? data.thisWeekEur - data.lastWeekEurDirect : null);
   document.getElementById("thisMonthEur").textContent = fmtEur(data.thisMonthEur);
   document.getElementById("thisMonthEurPrev").textContent =
     data.lastMonthEur !== null && data.lastMonthEur !== undefined
-      ? `Vormonat: ${fmtEur(data.lastMonthEur)}`
-      : " ";
+      ? fmtEur(data.lastMonthEur)
+      : "—";
   applyTrendText("thisMonthEurPrev", data.lastMonthEur !== null && data.lastMonthEur !== undefined
     ? data.thisMonthEur - data.lastMonthEur : null);
   document.getElementById("thisYearEur").textContent = fmtEur(data.thisYearEur);
+  document.getElementById("thisYearEurPrevLabel").textContent =
+    `Vergleich ${new Date().getFullYear() - 1} bis heute`;
   document.getElementById("thisYearEurPrev").textContent =
     data.lastYearEurSamePeriod !== null && data.lastYearEurSamePeriod !== undefined
-      ? `Vergleich ${new Date().getFullYear() - 1} bis heute: ${fmtEur(data.lastYearEurSamePeriod)}`
-      : " ";
+      ? fmtEur(data.lastYearEurSamePeriod)
+      : "—";
   applyTrendText("thisYearEurPrev", data.lastYearEurSamePeriod !== null && data.lastYearEurSamePeriod !== undefined
     ? data.thisYearEur - data.lastYearEurSamePeriod : null);
 
@@ -979,7 +1035,7 @@ function render(data) {
   // woechentlichen Abrechnung fest, das hier ist nur eine Naeherung zum Live-Kurs.
   const thisWeekEurEstimateEl = document.getElementById("thisWeekEurEstimate");
   thisWeekEurEstimateEl.textContent =
-    data.fxRateUsdEur ? `bis jetzt ca. ${fmtEur(data.thisWeekUsdNet * data.fxRateUsdEur)}` : " ";
+    data.fxRateUsdEur ? fmtEur(data.thisWeekUsdNet * data.fxRateUsdEur) : "—";
   thisWeekEurEstimateEl.style.color = data.fxRateUsdEur ? TREND_UP_COLOR : "";
 
   // Aktueller Gesamtwert (Startwert + reale Steigerung seit dem letzten Ablese-
@@ -991,16 +1047,16 @@ function render(data) {
   // geliefert, war bisher aber nirgends sichtbar.
   const currentTotalEl = document.getElementById("currentTotalValue");
   const currentTotalEur = data.fxRateUsdEur ? data.currentPeriodUsd * data.fxRateUsdEur : null;
-  currentTotalEl.textContent = `aktuell gesamt: ${fmtUsd(data.currentPeriodUsd)}${currentTotalEur !== null ? ` (~${fmtEur(currentTotalEur)})` : ""}`;
+  currentTotalEl.textContent = `${fmtUsd(data.currentPeriodUsd)}${currentTotalEur !== null ? ` (~${fmtEur(currentTotalEur)})` : ""}`;
 
   // Rekorde + Prognose (Insights, Nutzer-Feedback 19.08.2026)
   const { bestDay, bestWeek } = computeRecords(data);
   document.getElementById("bestDayRecord").textContent = bestDay
-    ? `Rekord Tag: ${fmtUsd(bestDay.tagesumsatzUsd)} (${fmtDateTime(bestDay.date).slice(0, 5)})`
-    : " ";
+    ? `${fmtUsd(bestDay.tagesumsatzUsd)} (${fmtDateTime(bestDay.date).slice(0, 5)})`
+    : "—";
   document.getElementById("bestWeekRecord").textContent = bestWeek
-    ? `Rekord Woche: ${fmtEur(bestWeek.eur)} (${fmtDateTime(bestWeek.weekStart).slice(0, 5)})`
-    : " ";
+    ? `${fmtEur(bestWeek.eur)} (${fmtDateTime(bestWeek.weekStart).slice(0, 5)})`
+    : "—";
   // computeWeekProjection() liefert den gesamten hochgerechneten Wochenwert (Ist +
   // Restbetrag), nicht nur den Restbetrag - das ist bereits der "aktuelle Gesamt-
   // Dollar-Wert", nach dem gefragt wurde (Nutzer-Feedback 20.08.2026: "wo schreiben
@@ -1010,12 +1066,15 @@ function render(data) {
   const weekProjectionEl = document.getElementById("weekProjection");
   const projectionEur = projection !== null && data.fxRateUsdEur ? projection * data.fxRateUsdEur : null;
   const projectionEndLabel = data.nextReadoutEstimateIso ? fmtFullDate(data.nextReadoutEstimateIso) : "Wochenende";
-  // Zeilenumbruch nach dem Datum (Nutzer-Anforderung 21.08.2026, 2. Runde) - daher
-  // innerHTML mit <br> statt textContent; unkritisch, da beide interpolierten Werte
-  // rein intern formatierte Zahlen/Daten sind, keine Nutzereingabe.
-  weekProjectionEl.innerHTML = projection !== null
-    ? `Progn. vorauss. bis ${projectionEndLabel}<br>~${fmtUsd(projection)}${projectionEur !== null ? ` (~${fmtEur(projectionEur)})` : ""}`
+  // Label (Datum, links) und Wert (Betrag, rechts) jetzt in einer Zeile als eigene
+  // Spans statt uebereinander mit <br> (Nutzer-Anforderung 21.08.2026, 3. Runde:
+  // einheitliches Label-links/Wert-rechts-Schema fuer alle Kartenzeilen).
+  document.getElementById("weekProjectionLabel").textContent = projection !== null
+    ? `Progn. bis ${projectionEndLabel}`
     : " ";
+  weekProjectionEl.textContent = projection !== null
+    ? `~${fmtUsd(projection)}${projectionEur !== null ? ` (~${fmtEur(projectionEur)})` : ""}`
+    : "—";
   weekProjectionEl.style.color = projection !== null ? "#3355FF" : "";
   // Transparenz-Tooltip: geschaetztes Datum ist keine Garantie, sondern der
   // Mittelwert der letzten N Auszahlungsabstaende - Unsicherheit offen zeigen
@@ -1030,8 +1089,8 @@ function render(data) {
   // sichtbar sein". Nutzt denselben Wochenprojektionswert wie Feld2.
   const avgDailyProjectionEl = document.getElementById("avgDailyProjection");
   avgDailyProjectionEl.textContent = projection !== null
-    ? `Prognose Ø/Tag (ganze Woche): ~${fmtUsd(projection / 7)}`
-    : " ";
+    ? `~${fmtUsd(projection / 7)}`
+    : "—";
   avgDailyProjectionEl.style.color = projection !== null ? "#3355FF" : "";
 
   // Sparkline + Trend-Pfeil (letzte 8 Wochen) + Muster-/Notiz-Popover
