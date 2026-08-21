@@ -1256,49 +1256,55 @@ function buildDayCompare(intraday, readoutTimeWeeklyIso, daily) {
 // 0 = aktuelle Woche (Standard, unveraendertes Verhalten), 1 = eine Woche zurueck usw.
 // Nur vom Tagesumsatz-Balkendiagramm der "Tag"-Ansicht genutzt - das Liniendiagramm
 // der "Woche"-Ansicht ruft diese Funktion weiterhin ohne Offset auf.
+// Wochengrenzen sind am tatsaechlichen Abrechnungs-Rollover verankert (Tag mit
+// isWeekAnchor=true, siehe buildDailyHistoryWithBackfill() in Code.gs), NICHT mehr an
+// der ISO-Kalenderwoche (Nutzer-Feedback 21.08.2026: "das Koordinatensystem in KW34
+// muss immer am Starttag [der Ablesezeit] starten" - vorher begann die x-Achse bei
+// Montag 0 Uhr und die echte Ablesezeit wurde nur nachtraeglich als Linie
+// eingezeichnet, jetzt sitzt sie exakt auf Index 0).
 function buildWeekCompare(daily, weekOffset = 0) {
-  const byWeek = {};
-  daily.forEach((p) => {
-    const wk = isoWeekKey(p.date);
-    (byWeek[wk] = byWeek[wk] || []).push(p);
-  });
-  const weekKeys = Object.keys(byWeek).sort();
-  const idx = weekKeys.length - 1 - weekOffset;
-  if (idx < 1) return null;
-  const thisWeekKey = weekKeys[idx];
-  const thisWeek = byWeek[thisWeekKey];
-  const lastWeek = byWeek[weekKeys[idx - 1]];
-  const dayNames = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-  // Volles Datum statt nur Wochentag - bei 7 Punkten ist genug Platz (Nutzer-Feedback).
-  const labels = dayNames.map((name, i) => {
-    const d = new Date(thisWeekKey + "T00:00:00Z");
-    d.setUTCDate(d.getUTCDate() + i);
-    return `${name} ${String(d.getUTCDate()).padStart(2, "0")}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.`;
-  });
-  // Vorjahr: die Woche exakt 364 Tage (52 Wochen) vor dieser Woche - gleiche
-  // Wochentag-Ausrichtung (Montag), damit die Punkte exakt vergleichbar sind
-  // (Nutzer-Feedback 19.08.2026: "Vorjahr dagegenstellen, um Trend abzuleiten").
-  const lastYearMonday = new Date(thisWeekKey + "T00:00:00Z");
-  lastYearMonday.setUTCDate(lastYearMonday.getUTCDate() - 364);
-  const lastYearKey = lastYearMonday.toISOString().slice(0, 10);
-  const lastYearWeek = byWeek[lastYearKey] || null;
+  const sorted = [...daily].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const anchorIdx = [];
+  sorted.forEach((r, i) => { if (r.isWeekAnchor) anchorIdx.push(i); });
+  const weekIdx = anchorIdx.length - 1 - weekOffset;
+  if (weekIdx < 1) return null; // braucht eine volle Vorwoche zum Vergleich
+  const thisStart = anchorIdx[weekIdx];
+  const thisEndExclusive = weekIdx + 1 < anchorIdx.length ? anchorIdx[weekIdx + 1] : sorted.length;
+  const thisWeek = sorted.slice(thisStart, thisEndExclusive);
+  const lastWeek = sorted.slice(anchorIdx[weekIdx - 1], thisStart);
+  const len = 7;
+  const dayNamesSun = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  const labelFor = (row) => {
+    if (!row) return "";
+    const d = new Date(row.date + "T00:00:00Z");
+    return `${dayNamesSun[d.getUTCDay()]} ${String(d.getUTCDate()).padStart(2, "0")}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.`;
+  };
+  const labels = Array.from({ length: len }, (_, i) => labelFor(thisWeek[i]) || labelFor(lastWeek[i]));
+  // Vorjahr: die Woche mit Ankertag exakt 364 Tage (52 Wochen) vor dieser Woche -
+  // gleiche Wochentag-Ausrichtung, damit die Punkte vergleichbar sind (Nutzer-Feedback
+  // 19.08.2026: "Vorjahr dagegenstellen, um Trend abzuleiten").
+  const lastYearAnchorDate = new Date(thisWeek[0].date + "T00:00:00Z");
+  lastYearAnchorDate.setUTCDate(lastYearAnchorDate.getUTCDate() - 364);
+  const lastYearAnchorIso = lastYearAnchorDate.toISOString().slice(0, 10);
+  const lastYearStartIdx = sorted.findIndex((r) => r.date === lastYearAnchorIso);
+  const lastYearWeek = lastYearStartIdx >= 0 ? sorted.slice(lastYearStartIdx, lastYearStartIdx + len) : null;
   return {
     labels,
-    thisValues: dayNames.map((_, i) => thisWeek[i]?.usd ?? null),
-    lastValues: dayNames.map((_, i) => lastWeek[i]?.usd ?? null),
-    lastYearValues: lastYearWeek ? dayNames.map((_, i) => lastYearWeek[i]?.usd ?? null) : null,
+    thisValues: Array.from({ length: len }, (_, i) => thisWeek[i]?.usd ?? null),
+    lastValues: Array.from({ length: len }, (_, i) => lastWeek[i]?.usd ?? null),
+    lastYearValues: lastYearWeek ? Array.from({ length: len }, (_, i) => lastYearWeek[i]?.usd ?? null) : null,
     // Echter Tagesumsatz (nicht der kumulierte Wochenzaehler) je Tag dieser Woche - fuer
     // das Balkendiagramm "Tagesumsatz (diese Woche)" (Nutzer-Feedback 20.08.2026).
-    thisWeekDailyUsd: dayNames.map((_, i) => thisWeek[i]?.tagesumsatzUsd ?? null),
+    thisWeekDailyUsd: Array.from({ length: len }, (_, i) => thisWeek[i]?.tagesumsatzUsd ?? null),
     // Dieselben Tagesumsaetze fuer Vorwoche und dieselbe KW im Vorjahr - Basis fuer die
     // beiden Referenz-Durchschnittslinien im Balkendiagramm (Nutzer-Feedback 20.08.2026).
-    lastWeekDailyUsd: dayNames.map((_, i) => lastWeek[i]?.tagesumsatzUsd ?? null),
-    lastYearWeekDailyUsd: lastYearWeek ? dayNames.map((_, i) => lastYearWeek[i]?.tagesumsatzUsd ?? null) : null,
-    dayLabels: dayNames,
-    thisWeekMondayIso: thisWeekKey,
+    lastWeekDailyUsd: Array.from({ length: len }, (_, i) => lastWeek[i]?.tagesumsatzUsd ?? null),
+    lastYearWeekDailyUsd: lastYearWeek ? Array.from({ length: len }, (_, i) => lastYearWeek[i]?.tagesumsatzUsd ?? null) : null,
+    dayLabels: labels,
+    thisWeekMondayIso: thisWeek[0].date,
     thisLabel: "Diese Woche",
     lastLabel: "Vorwoche",
-    lastYearLabel: `Vorjahr (KW${isoWeekNumber(lastYearMonday)})`,
+    lastYearLabel: `Vorjahr (KW${isoWeekNumber(new Date(thisWeek[0].date + "T00:00:00Z"))})`,
   };
 }
 
@@ -1853,15 +1859,11 @@ function updateChart(range) {
 
     if (cmp) {
       labels = cmp.labels;
-      // Numerische Zeit-Achse nur in der Wochenansicht (Nutzer-Feedback 20.08.2026:
-      // "der Datenpunkt" liegt an der taeglichen Ablesezeit, nicht um 0:00). Jeder
-      // Punkt wandert von der Kategorie-Position i auf i + Tagesanteil der
-      // Ablesezeit - macht den Anker geometrisch sichtbar statt ihn nur zu behaupten.
-      weeklyTimeAxis = range === "weekly";
-      if (weeklyTimeAxis) {
-        weeklyAnchorFraction = computeAnchorFraction(latestData.readoutTimeWeekly);
-        dailyAnchorLines = [0, 1, 2, 3, 4, 5, 6].map((d) => d + weeklyAnchorFraction);
-      }
+      // Bis 21.08.2026 lief hier eine numerische Zeit-Achse mit Tagesanteil-Verschiebung,
+      // weil buildWeekCompare() Kalenderwochen (Mo-So) lieferte und die echte Ablesezeit
+      // nur nachtraeglich als Linie markiert wurde. Seit dem Umbau auf Abrechnungs-
+      // Wochenanker (siehe buildWeekCompare()) sitzt der Anker bereits exakt auf Index 0
+      // - keine Fraktion/Anker-Linie mehr noetig, einfache Kategorie-Achse reicht.
       const toXY = (arr) => arr.map((v, i) => ({ x: i + weeklyAnchorFraction, y: v === null || v === undefined ? null : v }));
       // Aktuelle Periode = Amber (durchgezogen, dick), Vorperiode = klares Blau
       // (duenner, gestrichelt) - deutlich unterscheidbar (Nutzer-Feedback 18.08.2026).

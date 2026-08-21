@@ -370,14 +370,28 @@ function round2(n) {
 // nicht rekonstruieren (das Anfangsguthaben der neuen Woche fehlt hier). Solche
 // Tage bleiben bewusst null statt eines falschen Werts.
 function buildDailyHistoryWithBackfill(daily) {
-  const sorted = daily.filter((r) => r.Datum).map((r) => ({ date: r.Datum, usd: Number(r.GesamtwertUSD || 0), rawTagesumsatzUsd: r.TagesumsatzUSD === "" || r.TagesumsatzUSD === undefined ? null : Number(r.TagesumsatzUSD) })).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const sorted = daily
+    .filter((r) => r.Datum)
+    .map((r) => ({
+      date: r.Datum,
+      usd: Number(r.GesamtwertUSD || 0),
+      rawTagesumsatzUsd: r.TagesumsatzUSD === "" || r.TagesumsatzUSD === undefined ? null : Number(r.TagesumsatzUSD),
+      // Markiert den Rollover-Tag (Wochenanfang) - direkt aus der Spalte, die der
+      // Collector nur an genau diesem einen Tag pro Woche befuellt. Frontend-Bedarf
+      // (Nutzer-Feedback 21.08.2026: "das Koordinatensystem in KW34 muss immer am
+      // Starttag [der Ablesezeit] starten" statt an der Kalenderwoche) - das
+      // Wochen-Diagramm braucht den echten Abrechnungs-Wochenanfang statt einer
+      // ISO-Kalenderwoche.
+      isWeekAnchor: r.Anfangsguthaben_USD !== "" && r.Anfangsguthaben_USD !== undefined && r.Anfangsguthaben_USD !== null,
+    }))
+    .sort((a, b) => (a.date < b.date ? -1 : 1));
   return sorted.map((d, i) => {
     let tagesumsatzUsd = d.rawTagesumsatzUsd;
     if (tagesumsatzUsd === null && i > 0) {
       const delta = d.usd - sorted[i - 1].usd;
       if (delta >= 0) tagesumsatzUsd = round2(delta);
     }
-    return { date: d.date, usd: d.usd, tagesumsatzUsd: tagesumsatzUsd };
+    return { date: d.date, usd: d.usd, tagesumsatzUsd: tagesumsatzUsd, isWeekAnchor: d.isWeekAnchor };
   });
 }
 

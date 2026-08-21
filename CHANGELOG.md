@@ -9,6 +9,28 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Wochen-Koordinatensystem startet am Abrechnungs-Wochenanfang statt an der
+  Kalenderwoche**: Nutzer-Feedback "das Koordinatensystem in KW34 muss immer
+  am Starttag (in dem Fall 18.08. um die Stichpunktzeit 11:59) starten" — der
+  Wochenchart wurde bisher Montag-0-Uhr-verankert (ISO-Kalenderwoche) mit
+  nachtraeglich eingezeichneter Ablesezeit-Linie irgendwo im ersten Tag.
+  `buildDailyHistoryWithBackfill()` (Code.gs) liefert jetzt pro Tag ein
+  `isWeekAnchor`-Flag (aus der Sheet-Spalte `Anfangsguthaben_USD`),
+  `buildWeekCompare()` (index.html) gruppiert Wochen jetzt anhand dieser
+  echten Rollover-Tage statt `isoWeekKey()`. Index 0 der Chart-x-Achse ist
+  dadurch immer der tatsaechliche Wochenstart, keine Tagesanteil-Verschiebung/
+  Anker-Linie mehr noetig. Aktuell nur 1 valider Anker vorhanden (aeltere
+  Historie hat die Datenluecke Aug 1-17), Wochenvergleich erscheint automatisch
+  ab dem naechsten Rollover (vsl. 25.08.2026).
+- **Feld3-Durchschnitt (Ø pro Tag) nutzt fraktionale statt ganzzahlige
+  Kalendertage**: Nutzer-Feedback "ist in Feld3 der Durchschnittswert richtig
+  (Berechnet aus 3 vollen Tagen à 24h??) - nein oder?" — der Divisor im
+  Collector (`daysElapsedThisWeek`) sprang bisher an jeder taeglichen
+  Ablesezeit-Grenze sprunghaft um 1 Tag, statt kontinuierlich mit der
+  tatsaechlich vergangenen Zeit zu wachsen. Jetzt fraktionale Tage aus der
+  echten Millisekunden-Differenz zum Wochenanker (`collector/src/collect.js`,
+  separates Repo `boarsti/elevenlabs-earnings-automation`, per isoliertem
+  Cherry-Pick gepusht).
 - **Karten-Unterzeilen auf Label-links/Wert-rechts-Schema umgestellt**:
   Nutzer-Anforderung "der Text vorne Zeile für Zeile linksbündig ist und
   startet und rechts dann auch rechtsbündig endet" — jede Info-Zeile in allen
