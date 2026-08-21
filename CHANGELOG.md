@@ -9,6 +9,30 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Wochenchart: x-Achse zurück auf Kalendertag (0:00), Datenpunkte + 11:59-Linie
+  bleiben versetzt**: Nutzer-Entscheidung nach laengerer Klaerung (siehe Chat) - die
+  x-Achse ist wieder kalendertag-verankert (0:00-Raster, Datumslabel = Kalendertag,
+  wie vor dem heutigen Vormittags-Umbau), aber die Datenpunkte selbst UND die
+  gepunktete orange Ankerlinie sitzen weiterhin versetzt an der echten taeglichen
+  Ablesezeit (11:59) - "sonst waeren das ja nach Adam und Riese keine 24 Stunden".
+  Die zugrundeliegende Datengruppierung (Abrechnungstag-basiert, GesamtwertUSD-
+  Rekonstruktion, dynamische 7-8-Tage-Laenge) bleibt unveraendert, nur die visuelle
+  Positionierung im Chart aendert sich.
+- **"Vorwoche gleicher Zeitraum" jetzt stundengenau (sobald moeglich)**: Nutzer-
+  Anforderung "das muss genau auf die Stunde abgestimmt sein, sonst verwirrt dieser
+  Wert" - bisher war der Vergleich nur tagesgenau (heute LIVE gegen den SPAETESTEN
+  Messwert des Vorwochen-Offset-Tags, konnte je nach Tageszeit stark auseinanderlaufen).
+  `computeWeekOverWeek()` nutzt jetzt zuerst die Intraday-Historie (seit 18.08.2026):
+  Vorwochenwert = Zaehlerstand exakt zur gleichen verstrichenen Zeit seit dem
+  jeweiligen Wochenanfang. Nur nutzbar, sobald die Intraday-Abdeckung sowohl den
+  Vorwochen-Start als auch den Zielzeitpunkt umfasst (aktuell noch nicht der Fall,
+  faellt automatisch auf den bisherigen tagesgenauen Fallback zurueck) - verbessert
+  sich von selbst, sobald genug Intraday-Historie vorliegt.
+- **Feld4: kein Zeilenumbruch mehr im EUR-Wert**: Nutzer-Feedback "IN den EUR-Werten
+  darf kein Zeilenumbruch sein" - der jetzt gefuellte Trendtext ("▼ 16,8% ggü.
+  Vorwoche") liess "261,12 €" umbrechen. `white-space: nowrap` auf den Wert,
+  `flex-wrap` auf den Container, damit nur das kleine Pct-Badge umbricht.
+
 - **"Vorwoche gleicher Zeitraum" zeigt jetzt echte Werte statt "—" (Feld2, Feld3,
   Feld4-Trendpille)**: Nutzer-Feedback "schon 3x geschrieben!!" - Ursache war, dass
   sowohl `WochenumsatzUSD` als auch `TagesumsatzUSD` fuer Wochen vor dem 18.08.2026 in
