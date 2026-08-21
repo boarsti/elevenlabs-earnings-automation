@@ -543,6 +543,36 @@ function buildWeeklyChartBlob(daily) {
   return chart.getAs("image/png").setName("wochenchart.png");
 }
 
+const GERMAN_MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+
+// Kompakter Betreff mit den wichtigsten Kennzahlen auf einen Blick, ohne die Mail
+// oeffnen zu muessen (Nutzer-Anforderung 21.08.2026, mit konkretem Beispiel:
+// "🤑 11labs Auszahlung [261,12 €, Ø ~xx,xx €/Tag, August 758,68 €]"). Bewusst OHNE
+// "Letzte Abrechnung"-Wortlaut (Nutzer-Anforderung) und ohne Jahresprognose (waere
+// im Beispiel weggelassen worden - vermutlich wegen der Betreffzeilen-Laenge in der
+// Inbox-Vorschau).
+function buildCompactSubject(data, latest, previousWeekPayout) {
+  const latestEur = latest ? latest.eur : null;
+  // Ø EUR/Tag der LETZTEN Auszahlung: latest.avgPerDayEur ist immer null (siehe
+  // computeSummary() - dort erst berechenbar, sobald die NAECHSTE Auszahlung
+  // bekannt ist), deshalb hier direkt aus latest.eur / Tage-seit-Vorauszahlung
+  // berechnet - dieselbe Formel wie computeSummary() fuer aeltere Wochen.
+  let avgPerDayEur = null;
+  if (latest && previousWeekPayout) {
+    const days = Math.max(1, daysBetweenIso(previousWeekPayout.weekStart.slice(0, 10), latest.weekStart.slice(0, 10)));
+    avgPerDayEur = round2(latest.eur / days);
+  }
+  // Monat konsistent zum selben Abrechnungstag-Anker wie data.thisMonthEur
+  // (billingDayIso, siehe computeSummary()) - sonst koennte der Betreff kurz nach
+  // Mitternacht schon den naechsten Monatsnamen zeigen, waehrend die Zahl noch den
+  // alten Monat meint.
+  const billingMonthIso = billingDayIso(data.readoutTimeWeekly);
+  const monthName = GERMAN_MONTH_NAMES[Number(billingMonthIso.slice(5, 7)) - 1];
+  const deNumberFmtSubject = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmt = (n) => (n === null || n === undefined ? "—" : `${deNumberFmtSubject.format(Number(n))} €`);
+  return `🤑 11labs Auszahlung [${fmt(latestEur)}, Ø ~${fmt(avgPerDayEur)}/Tag, ${monthName} ${fmt(data.thisMonthEur)}]`;
+}
+
 function sendWeeklyReportEmail() {
   const data = computeSummary();
   // Nutzer-Anforderung 20.08.2026: Wochenreport IMMER an diese Adresse - bewusst
@@ -698,11 +728,9 @@ function sendWeeklyReportEmail() {
 
   const mailOptions = {
     to: recipient,
-    // Nutzer-Feedback 21.08.2026: "Wochenreport · KW34" war irrefuehrend - das Datum
-    // bezieht sich auf die letzte Abrechnungszeile (weekStart), nicht auf "heute", und
-    // der rollierende 7-Tage-Abrechnungszeitraum faellt nicht zwingend mit der ISO-
-    // Kalenderwoche zusammen. "Abschlussbericht vom [Datum]" ohne KW-Bezug ist eindeutig.
-    subject: `ElevenLabs Abschlussbericht – ${latestDateLabel !== "—" ? latestDateLabel : Utilities.formatDate(new Date(), "Europe/Berlin", "dd.MM.yyyy")}`,
+    // Nutzer-Anforderung 21.08.2026 (2. Runde): kompakter Kennzahlen-Betreff statt
+    // Datumsangabe - siehe buildCompactSubject() oben fuer die genaue Herleitung.
+    subject: buildCompactSubject(data, latest, previousWeekPayout),
     htmlBody: html,
   };
   if (weeklyChartBlob) {
