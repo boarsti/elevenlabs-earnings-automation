@@ -9,6 +9,23 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Kompakter Kennzahlen-Betreff für den Email-Report**: Betreffzeile zeigt jetzt
+  auf einen Blick "🤑 11labs Auszahlung [XXX,XX €, Ø ~XX,XX €/Tag, [Monat]
+  XXX,XX €]" statt "Abschlussbericht vom [Datum]" — ohne die Mail öffnen zu
+  müssen die letzte Auszahlung, den Ø-EUR/Tag-Wert der letzten Woche und die
+  Monatsprognose ablesbar. Monatsname konsistent zum selben Abrechnungstag-
+  Anker (`billingDayIso()`) wie die übrige Monatsberechnung.
+  ([f655a34](../../commit/f655a34))
+- **`computeSummary()` nutzte für Feld3 weiterhin Kalender-Mitternacht statt
+  Abrechnungstag**: der Collector-Fix (Eintrag unten) hatte nur `collect.js`
+  auf den 11:59-Anker umgestellt, `computeSummary()` in `apps-script/Code.gs`
+  berechnete "heute" aber weiterhin über Kalender-Mitternacht — dadurch fiel
+  "Ø pro Tag" weiterhin exakt um 0:00 Uhr ab, statt erst um 11:59. Neue
+  Funktion `billingDayIso()` (identische Logik zu `billingDayInBerlin()` im
+  Collector) plus ein Filter, der "Geister-Zeilen" verwirft, die der Collector
+  vor der Umstellung schon für den nächsten Kalendertag angelegt hatte (Ursache
+  für den verfrüht sichtbaren 11:59-Datenpunkt in KW34).
+  ([fc5801e](../../commit/fc5801e))
 - **Feld1-Vergleich "ggü. Vorwoche" repariert + Tooltip-Text vereinfacht**: Die
   EUR-Abrechnungskarte im Email-Report zeigte oft nur "—" statt eines
   Vergleichswerts, weil `data.thisWeekVsLastWeekPct` intern den USD-
