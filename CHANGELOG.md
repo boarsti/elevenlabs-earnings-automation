@@ -9,6 +9,14 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **iOS-App auf heutigen Dashboard-Stand synchronisiert**: `computeDayVsLastYear`
+  ersetzt durch `computeDayVsRecentSameWeekday` (Ø letzte 8 gleiche Wochentage,
+  identisch zur neuen Feld1-Logik im Dashboard), `computeWeekProjection` nutzt
+  jetzt `nextReadoutEstimateIso` statt starrer +7-Tage-Annahme, Prognose-Zeile
+  zeigt "Progn. vorauss. bis TT.MM.JJJJ" mit Zeilenumbruch. Syntaxgeprüft
+  (`swiftc -parse`), volle Xcode-Build-Verifikation nicht möglich (Toolchain/SDK-
+  Versionskonflikt auf diesem Rechner, unabhängig von dieser Änderung).
+  ([fb2766d](../../commit/fb2766d))
 - **Feld2-Prognose: Zeilenumbruch + volles Datum**: "Progn. vorauss. bis
   26.08.2026" steht jetzt in eigener Zeile über dem Betrag (Nutzer-Feedback),
   Datum ausgeschrieben mit Jahr (TT.MM.JJJJ) statt nur TT.MM.
