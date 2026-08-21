@@ -9,6 +9,18 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Startwert (von ElevenLabs nicht ausgezahltes Restguthaben) ergänzt**:
+  Nutzer-Anmerkung: "das ist der Startwert, den Elevenlabs willkürlich stehen
+  lässt und nicht auszahlt" — `data.weekStartBalanceUsd` (das Guthaben, das
+  beim letzten wöchentlichen Rollover auf dem Konto stehen blieb, statt
+  ausgezahlt zu werden) war bereits im JSON-Payload vorhanden, aber nirgends
+  sichtbar. Neue Zeile "Startwert (nicht ausgezahlt): ~X $" in Feld2
+  (Dashboard + iOS-App) sowie eine kleine Zusatzzeile "+ Startwert X $" unter
+  "Diese Woche (USD)" im Email-Report. Live verifiziert: 60,00 $ (~51,37 €),
+  exakt der vom Nutzer genannte Wert; `currentPeriodUsd = weekStartBalanceUsd +
+  thisWeekUsdNet` bestätigt (186,99 $ = 60,00 $ + 126,99 $). Kein Web-App-
+  Redeploy nötig (nur `sendWeeklyReportEmail()` betroffen, kein `doGet()`-
+  Response-Feld). ([8c55f36](../../commit/8c55f36))
 - **Aktueller Gesamtwert (Live-Wert, keine Projektion) in Feld2 ergänzt**:
   Nutzer-Anforderung vom 20.08.2026 ("wo schreiben wir den aktuellen Gesamt-
   Dollar-Wert hin?") wurde damals nur als Prognose (Ist + geschätzter Rest bis
