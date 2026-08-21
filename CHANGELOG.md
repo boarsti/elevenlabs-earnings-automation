@@ -9,6 +9,17 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Karten-Unterzeilen auf Label-links/Wert-rechts-Schema umgestellt**:
+  Nutzer-Anforderung "der Text vorne Zeile für Zeile linksbündig ist und
+  startet und rechts dann auch rechtsbündig endet" — jede Info-Zeile in allen
+  6 Karten ist jetzt ein Flex-Row (`.info-row`) mit Label links (muted) und
+  Wert rechts (farbig bei Trend-Zeilen, Nutzer-Vorschlag umgesetzt). CSS `gap`
+  garantiert Mindestabstand auch an der engsten Stelle; Label wird per
+  Ellipsis gekürzt statt den Wert zu verdrängen. Nebenbei vereinfacht: Feld2
+  "Progn. bis DATUM" + Betrag brauchen dank des neuen Schemas keinen
+  `<br>`-Zeilenumbruch mehr (Datum als Label links, Betrag als Wert rechts,
+  eine Zeile statt zwei). iOS-App unverändert, nutzt bereits ein natives
+  Label/Wert-Zeilenschema (`CompareLine`). ([8df7a69](../../commit/8df7a69))
 - **Feld2-Label "Aktueller Gesamtwert" gekürzt zu "aktuell gesamt"** (Nutzer-
   Feedback: zu lang). Dashboard + iOS-App.
   ([61b184a](../../commit/61b184a))
