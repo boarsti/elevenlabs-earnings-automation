@@ -9,6 +9,10 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Feld2-Zeilenreihenfolge**: "bis jetzt ca." + "aktuell gesamt" nach oben,
+  "Vorwoche gleicher Zeitraum" an 3. Stelle, "Rekord Woche" ganz unten
+  (Nutzer-Anforderung).
+
 - **"Wochenerlöse (letzte 12 Wochen)"-Balken jetzt abrechnungswochen- statt
   kalenderwochen-basiert**: Nutzer-Frage "stimmen die Werte? in dieser Woche 180$" -
   Antwort war nein: der letzte Balken zeigte 179,95 $ statt der korrekten 138,95 $ aus
