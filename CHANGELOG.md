@@ -9,6 +9,21 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **Feld2-Prognose nutzt geschätztes nächstes Ablesezeitpunkt statt starrer
+  7-Tage-Annahme**: "Prognose bis Wochenende" nahm bisher schlicht
+  `readoutTimeWeekly + 7 Tage` an. Gemeinsame Analyse aller 75 historischen
+  Ablesezeitpunkte seit Feb 2025 im Chat zeigte zwei Regime — bis ca. 07.03.2026
+  ein festes 2×-täglich-Batch-Raster (fast immer exakt 7 oder 7,5 Tage), danach
+  (vermutlich nach einer Systemumstellung bei ElevenLabs) eine kontinuierlichere
+  Verteilung zwischen 7,0 und 8,2 Tagen ohne festes Zeitraster. Neue Funktion
+  `estimateNextReadout()` (Code.gs) berechnet live aus den letzten 10
+  Auszahlungsabständen Mittelwert + Standardabweichung und schätzt daraus den
+  nächsten Termin — rollierendes Fenster statt festem Stichtag, passt sich also
+  automatisch an, falls sich der Rhythmus erneut ändert. Feld2 zeigt jetzt
+  "Progn. vorauss. bis TT.MM.: ~X" mit Tooltip (genaue Schätzung ± Std.abw.,
+  ausdrücklich als Schätzung ohne Garantie gekennzeichnet). Live verifiziert:
+  nächster Termin aktuell auf 26.08.2026 ca. 02:04 Uhr geschätzt (±10,45 Std.).
+  ([11b482d](../../commit/11b482d))
 - **Feld1 "ggü. Vorjahr" durch statistisch belastbareren Vergleich ersetzt**: der
   bisherige Vergleich (aktueller 24h-Wert gegen einen einzelnen Tag vor genau 364
   Tagen) war zu verrauscht - Tageswerte schwanken um bis zu das 15-fache
