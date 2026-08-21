@@ -9,6 +9,29 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-21
 
+- **"Vorwoche gleicher Zeitraum" zeigt jetzt echte Werte statt "—" (Feld2, Feld3,
+  Feld4-Trendpille)**: Nutzer-Feedback "schon 3x geschrieben!!" - Ursache war, dass
+  sowohl `WochenumsatzUSD` als auch `TagesumsatzUSD` fuer Wochen vor dem 18.08.2026 in
+  der Sheet-Zelle leer sind (Anfangsguthaben-Anker war da noch nicht gesetzt).
+  `computeWeekOverWeek()` (Code.gs) rekonstruiert den Wochenumsatz jetzt direkt aus dem
+  durchgehend vorhandenen `GesamtwertUSD`-Rohzaehler: sucht den echten Reset-Tag (an
+  dem der Zaehler gegenueber dem Vortag sinkt) in einem Fenster um den nominellen
+  WeeklyHistory-Zeitstempel (der kann durch Collector-Lauf-Timing bis zu 1 Tag
+  danebenliegen) und zaehlt von dort die gleiche Anzahl Tage weiter wie in der
+  aktuellen Woche.
+- **Wochenchart: dynamische Laenge (7-8 Tage) statt fest 7**: Nutzer-Feedback "muss
+  links das Koordinatensystem 8 Tage zeigen, sonst hat man keinen Vergleich, wenn der
+  Tag sofort verschwindet" - die echte Ablesezeit-Kadenz liegt nicht immer exakt bei 7
+  Tagen (7,0 bis 8,2 Tage laut Prognose-Modell), `buildWeekCompare()` zeigt jetzt so
+  viele Tage wie die laengere der beiden verglichenen Wochen tatsaechlich hatte.
+- **Label "Vorwoche" → "Vorwoche gleicher Zeitraum:"** in Feld2/Feld3 (Dashboard + iOS).
+- **Header: Werte links, Kurve rechts**: Nutzer-Anforderung "die Werte muessen links
+  stehen, die Kurve ist vergleichsweise unwichtig" - per CSS `order` vertauscht statt
+  DOM-Verschiebung (die riesige Logo-Base64-Zeile dazwischen blieb unangetastet).
+- **Ungelesen-Badge am News-Tab**: kleiner Punkt erscheint, sobald neuere Branchen-News
+  vorliegen als beim letzten Besuch des Tabs (Zeitstempel in localStorage) -
+  verschwindet beim Anklicken des Tabs.
+
 - **Wochenchart: Tageswerte zeigen jetzt Tagesbeginn statt Tagesende, alle 7
   Labels sichtbar, redundante Ankerlinie entfernt**: Nutzer-Feedback "gestern um
   11:59 stand der Wert doch nicht bei 194,3!! das ist doch falsch" - `daily[i].usd`
