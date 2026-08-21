@@ -126,8 +126,11 @@ function computeSummary() {
   const thisWeekStartIso = weeklySorted.length ? Utilities.formatDate(new Date(weeklySorted[weeklySorted.length - 1].weekStart), "Europe/Berlin", "yyyy-MM-dd") : null;
   const periodStartedToday = thisWeekStartIso === todayIso;
   const avgDailyUsd = periodStartedToday ? null : Number(todayRow?.DurchschnittUSD_Woche || 0);
+  const nextReadoutEstimate = estimateNextReadout(weekly);
   const payload = {
     readoutTimeWeekly: status.readoutTimeWeekly || "",
+    nextReadoutEstimateIso: nextReadoutEstimate ? new Date(nextReadoutEstimate.estimateMs).toISOString() : "",
+    nextReadoutEstimateStddevHours: nextReadoutEstimate ? nextReadoutEstimate.stddevHours : null,
     sinceYesterdayUsd: round2(sinceYesterdayUsd),
     sinceAnchorIso: sinceAnchorIso || "",
     thisWeekUsdNet: round2(thisWeekUsdNet),
@@ -284,6 +287,39 @@ function computeLastYearSamePeriodEur(weekly, todayIso) {
     }
   });
   return found ? sum : null;
+}
+// Schaetzt den naechsten Ablesezeitpunkt aus der Drift der letzten Auszahlungen
+// (Nutzer-Anforderung 21.08.2026, nach gemeinsamer Analyse aller Ablesezeitpunkte
+// seit Feb 2025 im Chat): Feld2s "Prognose bis Wochenende" nahm bisher einfach
+// readoutTimeWeekly + 7 Tage an. Tatsaechlich zeigen die 74 historischen Abstaende
+// zwei Regime - bis ca. 07.03.2026 ein festes 2x-taeglich-Batch-Raster (fast immer
+// exakt 7 oder 7,5 Tage), danach (vermutlich nach einer Systemumstellung bei
+// ElevenLabs) eine kontinuierlichere Verteilung zwischen 7,0 und 8,2 Tagen ohne
+// festes Zeitraster mehr. Bewusst ein ROLLIERENDES Fenster (letzte 10 Abstaende)
+// statt eines festen Stichtags fuer den Regimewechsel - damit sich die Schaetzung
+// automatisch anpasst, falls sich der Rhythmus erneut aendert, ohne Code-Aenderung.
+const NEXT_READOUT_WINDOW = 10;
+function estimateNextReadout(weeklyRaw) {
+  // DatumZeit kommt vom Sheet nicht zuverlaessig als Date-Objekt zurueck (haengt
+  // davon ab, ob die Zelle als echter Datumswert oder als Text geschrieben wurde) -
+  // deshalb robust ueber new Date() parsen statt instanceof Date vorauszusetzen.
+  const sorted = weeklyRaw
+    .map((r) => (r.DatumZeit instanceof Date ? r.DatumZeit : new Date(r.DatumZeit)))
+    .filter((d) => !isNaN(d.getTime()))
+    .map((d) => d.getTime())
+    .sort((a, b) => a - b);
+  if (sorted.length < 4) return null; // zu wenig Historie fuer eine belastbare Schaetzung
+  const gaps = [];
+  for (let i = 1; i < sorted.length; i++) gaps.push(sorted[i] - sorted[i - 1]);
+  const recentGaps = gaps.slice(-NEXT_READOUT_WINDOW);
+  const meanMs = recentGaps.reduce((a, g) => a + g, 0) / recentGaps.length;
+  const variance = recentGaps.reduce((a, g) => a + (g - meanMs) * (g - meanMs), 0) / recentGaps.length;
+  const lastMs = sorted[sorted.length - 1];
+  return {
+    estimateMs: lastMs + meanMs,
+    stddevHours: round2(Math.sqrt(variance) / 3600000),
+    sampleSize: recentGaps.length,
+  };
 }
 function daysBetweenIso(a, b) {
   return Math.round((new Date(b + "T00:00:00Z") - new Date(a + "T00:00:00Z")) / 86400000);

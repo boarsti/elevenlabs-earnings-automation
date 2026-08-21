@@ -413,6 +413,14 @@ function fmtDateTime(iso) {
   if (isNaN(d.getTime())) return iso; // Fallback: rohen Wert zeigen statt "Invalid Date"
   return d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
+// Kurzform "TT.MM." fuer das Ableseschaetzdatum in Feld2 (Nutzer-Anforderung
+// 21.08.2026: "Progn. vorauss. bis (Ableseschaetzdatum)" statt "bis Wochenende").
+function fmtShortDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit" });
+}
 
 function fmtSinceLabel(data) {
   // Leitet "heute"/"gestern"/Datum direkt aus dem exakten Vergleichszeitpunkt ab
@@ -509,14 +517,24 @@ function getBerlinWeekday(date) {
   return { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[short];
 }
 
-// Prognose bis Wochenende: wochentag-bewusst statt pauschalem Tagesschnitt
-// (Nutzer-Feedback 19.08.2026 - z.B. wenn Wochenenden bekanntlich schwaecher sind).
-// Faellt auf den einfachen Tagesschnitt zurueck, wenn fuer einen Wochentag noch
-// keine eigene Historie vorliegt.
+// Prognose bis zum voraussichtlichen naechsten Ablesezeitpunkt: wochentag-bewusst
+// statt pauschalem Tagesschnitt (Nutzer-Feedback 19.08.2026 - z.B. wenn Wochenenden
+// bekanntlich schwaecher sind). Faellt auf den einfachen Tagesschnitt zurueck, wenn
+// fuer einen Wochentag noch keine eigene Historie vorliegt.
+//
+// Wochenende-Annahme ersetzt (Nutzer-Anforderung 21.08.2026): frueher wurde starr
+// readoutTimeWeekly + 7 Tage angenommen - das ist seit der Systemumstellung bei
+// ElevenLabs (ca. 07.03.2026) spuerbar ungenau (echte Abstaende schwanken seither
+// zwischen 7,0 und 8,2 Tagen). Nutzt jetzt data.nextReadoutEstimateIso (von
+// estimateNextReadout() in Code.gs, aus den letzten 10 Auszahlungsabstaenden
+// berechnet), faellt auf die alte +7-Tage-Annahme zurueck, falls die Schaetzung
+// (noch) nicht verfuegbar ist (z.B. zu wenig Historie).
 function computeWeekProjection(data) {
   if (!data.readoutTimeWeekly) return null;
   const dayMs = 24 * 60 * 60 * 1000;
-  const weekEndMs = new Date(data.readoutTimeWeekly).getTime() + 7 * dayMs;
+  const weekEndMs = data.nextReadoutEstimateIso
+    ? new Date(data.nextReadoutEstimateIso).getTime()
+    : new Date(data.readoutTimeWeekly).getTime() + 7 * dayMs;
   const daysRemaining = (weekEndMs - Date.now()) / dayMs;
   if (daysRemaining <= 0) return null;
 
@@ -948,10 +966,17 @@ function render(data) {
   const projection = computeWeekProjection(data);
   const weekProjectionEl = document.getElementById("weekProjection");
   const projectionEur = projection !== null && data.fxRateUsdEur ? projection * data.fxRateUsdEur : null;
+  const projectionEndLabel = data.nextReadoutEstimateIso ? fmtShortDate(data.nextReadoutEstimateIso) : "Wochenende";
   weekProjectionEl.textContent = projection !== null
-    ? `Prognose bis Wochenende: ~${fmtUsd(projection)}${projectionEur !== null ? ` (~${fmtEur(projectionEur)})` : ""}`
+    ? `Progn. vorauss. bis ${projectionEndLabel}: ~${fmtUsd(projection)}${projectionEur !== null ? ` (~${fmtEur(projectionEur)})` : ""}`
     : " ";
   weekProjectionEl.style.color = projection !== null ? "#3355FF" : "";
+  // Transparenz-Tooltip: geschaetztes Datum ist keine Garantie, sondern der
+  // Mittelwert der letzten N Auszahlungsabstaende - Unsicherheit offen zeigen
+  // statt falsche Praezision vorzugaukeln (Nutzer-Anforderung 21.08.2026).
+  weekProjectionEl.title = data.nextReadoutEstimateIso
+    ? `Geschätzter nächster Ablesezeitpunkt: ${fmtDateTime(data.nextReadoutEstimateIso)} ± ${data.nextReadoutEstimateStddevHours ?? "?"} Std. (aus den letzten Auszahlungsabständen berechnet, keine Garantie)`
+    : "";
 
   // Prognostizierter Tagesschnitt ueber die GANZE Woche (statt nur ueber die bisher
   // vergangenen Tage, siehe "avgDailyBasis" gleich darunter) - Nutzer-Feedback
@@ -1555,7 +1580,7 @@ const barValueLabelsPlugin = {
       const v = values[i];
       if (v === null || v === undefined) return;
       // "~" vor dem Wert eines hochgerechneten Balkens (z.B. laufender Monat noch
-      // nicht abgeschlossen) - dieselbe Konvention wie "Prognose bis Wochenende: ~X"
+      // nicht abgeschlossen) - dieselbe Konvention wie "Progn. vorauss. bis ...: ~X"
       // in Feld2 (Nutzer-Feedback 20.08.2026).
       const prefix = i === opts?.projectedIndex ? "~" : "";
       ctx.fillText(`${prefix}${fmtThousands(v)} ${unit}`, bar.x, bar.y - 4);
