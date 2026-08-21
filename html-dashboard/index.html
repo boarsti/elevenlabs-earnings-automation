@@ -991,7 +991,7 @@ function render(data) {
   // geliefert, war bisher aber nirgends sichtbar.
   const currentTotalEl = document.getElementById("currentTotalValue");
   const currentTotalEur = data.fxRateUsdEur ? data.currentPeriodUsd * data.fxRateUsdEur : null;
-  currentTotalEl.textContent = `Aktueller Gesamtwert: ${fmtUsd(data.currentPeriodUsd)}${currentTotalEur !== null ? ` (~${fmtEur(currentTotalEur)})` : ""}`;
+  currentTotalEl.textContent = `aktuell gesamt: ${fmtUsd(data.currentPeriodUsd)}${currentTotalEur !== null ? ` (~${fmtEur(currentTotalEur)})` : ""}`;
 
   // Rekorde + Prognose (Insights, Nutzer-Feedback 19.08.2026)
   const { bestDay, bestWeek } = computeRecords(data);

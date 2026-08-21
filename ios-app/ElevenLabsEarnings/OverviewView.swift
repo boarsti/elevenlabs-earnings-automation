@@ -42,7 +42,7 @@ struct OverviewView: View {
                         // Live-Wert, kann leicht von data.thisWeekUsdNet abweichen, da
                         // Letzteres nur so aktuell ist wie der letzte Collector-Schreib-
                         // vorgang ins Sheet.
-                        Text("Aktueller Gesamtwert: \(fmtUsd(data.currentPeriodUsd))\(data.fxRateUsdEur > 0 ? " (~\(fmtEur(data.currentPeriodUsd * data.fxRateUsdEur)))" : "")")
+                        Text("aktuell gesamt: \(fmtUsd(data.currentPeriodUsd))\(data.fxRateUsdEur > 0 ? " (~\(fmtEur(data.currentPeriodUsd * data.fxRateUsdEur)))" : "")")
                             .font(.caption2).foregroundStyle(.secondary)
                         // Startwert: das Guthaben, das beim letzten woechentlichen
                         // Rollover auf dem ElevenLabs-Konto stehen blieb und NICHT
