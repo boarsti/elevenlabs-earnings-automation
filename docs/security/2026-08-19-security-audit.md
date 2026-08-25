@@ -210,6 +210,81 @@ für die vollständige Liste) - hier nur die sicherheitsrelevante Zusammenfassun
   Berechnung/Darstellung, keine neuen Datenfelder von der Bridge nötig.
 - **Bedrohungsmodell unverändert.**
 
+## 🆕 Nachtrag 25.08.2026: Voice-Earnings-Collector, PIN-Sperre entfernt, Ferienradar
+
+**Neuer Workflow `collect-voice-earnings.yml`** (1x täglich, `15 21 * * *` UTC ≈ nach
+22 Uhr deutscher Zeit): liest zusätzlich zur bisherigen Gesamtsumme die
+Pro-Stimme-Aufschlüsselung (Verdienst + Zeichen je der 5 Stimmklone) von
+`elevenlabs.io/app/voices-earnings/analytics` und schreibt sie in einen neuen
+Sheet-Tab `VoiceEarningsDaily`.
+
+- **Keine neuen Secrets.** Nutzt dieselben drei bestehenden Secrets
+  (`SPREADSHEET_ID`, `ELEVENLABS_STORAGE_STATE`, `GOOGLE_SERVICE_ACCOUNT_JSON`) wie
+  der Haupt-Collector — dieselbe ElevenLabs-Session, keine zusätzliche Anmeldung.
+- **Bewusst als separater Workflow** (nicht in `collect.yml` integriert): der neue
+  Automatisierungspfad (Tab-Wechsel, Menü-Klick, CSV-Download-Abfangen per
+  Playwright) ist neu und weniger erprobt als der bestehende Payouts-Scrape — soll
+  bei einem Fehler NICHT den kritischen alle-15-Minuten-Lauf der Kernzahlen
+  gefährden (eigenes Timeout-Budget, eigene Fehler-Mail).
+- **Kein neuer Trigger-Typ**: wie beim Haupt-Collector nur `schedule` +
+  `workflow_dispatch`, kein `pull_request`-Trigger — dieselbe Absicherung gegen
+  Fork-PR-Secret-Abgriff wie in Punkt 2 oben bereits geprüft.
+- **Datenumfang im Leak-Fall**: zusätzlich zur ohnehin sichtbaren Gesamtsumme jetzt
+  auch die Verdienst-Aufteilung nach einzelnem Stimmklon — inhaltlich dieselbe
+  Kategorie sensibler, aber rein privat interessanter Zahlen wie bisher, kein neuer
+  Zugriffstyp (weiterhin nur Lesezugriff auf eigene Umsatzdaten).
+- **Kein neuer Endpunkt/Netzwerk-Ziel-Typ**: nur ein zusätzlicher Seitenaufruf
+  innerhalb derselben bereits autorisierten `elevenlabs.io`-Domain, keine neue
+  externe Domain.
+
+**PIN-Sperre (Punkt 12 oben) entfernt** (Nutzer-Anforderung 25.08.2026: "ist
+unpraktikabel"): Der komplette Lock-Overlay-Code (`lockOverlay`, `LOCK_PIN`,
+Inaktivitäts-Timer) wurde aus `html-dashboard/index.html` entfernt. Punkt 12 der
+ursprünglichen Prüfung ist damit **gegenstandslos** — es gibt keine UI-Verschleierung
+mehr, war aber ohnehin schon als reine (keine echte) Zugriffskontrolle eingestuft.
+Bedrohungsmodell dadurch unverändert (weder verbessert noch verschlechtert).
+
+**Ferienradar-Kachel + Artifact/`html-extern/ferienradar.html`**: rein clientseitige,
+statisch eingebettete Ferienkalenderdaten (KMK) + Bevölkerungszahlen. Keine
+`fetch`/`UrlFetchApp`-Aufrufe, keine neuen Secrets, keine Verbindung zu den
+bestehenden Umsatzdaten-Endpunkten. `html-extern/` ist eine zum Selbst-Hosten
+gedachte, komplett eigenständige statische Kopie ohne jede Backend-Abhängigkeit.
+
+## 🆕 Nachtrag 25.08.2026: neuer Lese-Endpunkt `action=voiceEarnings`
+
+**Anlass:** Nutzer-Anforderung "Stimmen-Auswertungen sichtbar machen" — Anzeige der
+vom separaten Voice-Earnings-Collector gesammelten Characters/USD pro Stimmklon im
+Dashboard (neuer "🎙️ Stimmen"-Tab im "Alle Auszahlungen"-Feld).
+
+- **Neuer Endpunkt:** `doGet()` in `apps-script/Code.gs` bekommt einen weiteren
+  `action`-Zweig (`action=voiceEarnings`), analog zu `triggerCollector` — hinter
+  demselben `ACCESS_TOKEN` wie alle anderen Daten, kein separates Secret.
+- **Kein neuer Angriffsvektor:** rein lesend, keine Seiteneffekte. Bei Token-Leak
+  wäre der zusätzliche Schaden gegenüber dem bestehenden Hauptendpunkt marginal —
+  es kämen nur zusätzlich Stimmnamen + Characters/USD pro Tag offen, keine neuen
+  Kontodaten, kein Schreibzugriff.
+- **Client (`html-dashboard/index.html`):** lazy geladen (erst beim ersten Klick auf
+  den "Stimmen"-Tab, nicht bei jedem Refresh), rein lesend, keine neuen Third-Party-
+  Aufrufe — nutzt dieselbe `BRIDGE_URL`/`BRIDGE_TOKEN`-Konstante wie der Rest des
+  Dashboards.
+- **Voraussetzung fürs Sichtbarwerden echter Daten:** der bereits (in dieser Session)
+  fertig geschriebene, aber noch NICHT gepusht/deployte Voice-Earnings-Collector
+  (`collector/src/collectVoiceEarnings.js`, `.github/workflows/collect-voice-
+  earnings.yml`) muss erst live geschaltet werden — bis dahin zeigt der Tab korrekt
+  den Leerzustand ("Noch keine Daten").
+- **Nachtrag 25.08.2026 (später am selben Tag):** Datenabgleich ergab, dass
+  ElevenLabs' "Total Earnings" auf der Analytics-Seite sich NICHT verlässlich in
+  echte EUR-Auszahlungen umrechnen lässt (impliziter Kurs schwankte beim Test
+  zwischen 0,43 und 1,28 — unmöglich für einen echten USD/EUR-Kurs). Die USD-Spalte
+  wurde daraufhin aus der UI entfernt, `action=voiceEarnings` liefert weiterhin die
+  rohen `usd`-Werte (unverändert, keine API-Änderung), das Dashboard zeigt nur noch
+  Characters/% Anteil an. Kein Sicherheits-, nur ein Dateninterpretations-Thema.
+- **Nachtrag 25.08.2026: `fxRate` in der Tages-Historie.** `buildDailyHistoryWithBackfill()`
+  liefert jetzt zusätzlich den (ohnehin schon pro Tag erfassten) USD/EUR-Kurs je
+  Tag mit aus, für eine neue Kurs-Sparkline im Dashboard-Header (letzte 10 Tage).
+  Gleicher Endpunkt, gleiches Token, keine neue Angriffsfläche — nur ein zusätzliches
+  Feld in einer bereits vorhandenen, rein lesenden Antwort.
+
 ## Nächste Schritte
 
 - [ ] **Token rotieren** (`ACCESS_TOKEN`/`BRIDGE_TOKEN`) — wird jetzt umgesetzt (neuer Zufallstoken, Code.gs + index.html + iOS Config.swift aktualisiert, neu deployed)

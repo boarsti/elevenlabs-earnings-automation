@@ -7,6 +7,41 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-08-26
+
+- **Details-Karte neu als Browser-Tabs**: "Alle Auszahlungen" (Ein-/Ausklapp-Feld
+  mit internen Sub-Tabs) und die separate, immer sichtbare Ferienradar-Zeile
+  zusammengelegt zu EINER immer sichtbaren Karte mit vier gleichrangigen
+  Registerlaschen im Browser-Tab-Stil: Ferienradar (Default), Auszahlungen,
+  Nutzungsdaten, News - ohne Emojis in den Tab-Labels.
+- **Nutzungsdaten-Tab (vorher "Stimmen")**: USD-Spalte entfernt - Datenabgleich
+  ergab, dass ElevenLabs' "Total Earnings" sich nicht verlässlich in echte
+  EUR-Auszahlungen umrechnen lässt (impliziter Kurs schwankte zwischen 0,43 und
+  1,28). Ersetzt durch % Anteil am Gesamtvolumen. Neue Jahres-/Gesamt-Ansicht mit
+  Liniendiagramm (Chart links 2/3, Rangliste rechts 1/3), 5 Stimmen in fester
+  Reihenfolge und festen Designfarben (Alexander orange, Marcus blau, David grau,
+  Adrian/Martin gepunktet in derselben Farbe wie Alexander/Marcus). Ø Characters/
+  Tag+Monat jetzt scope-abhängig (Monat/Jahr/Gesamt) statt einer statischen
+  All-Time-Zahl. "Unknown voice" (verifiziert: eine 2025 gelöschte Test-Stimme)
+  aus der Übersicht entfernt. Tabelle zeigt jetzt immer alle 5 Namen, auch ganz
+  ohne Daten (kein Zusammenklappen mehr beim Tab-Wechsel oder bei Monaten ohne
+  Daten).
+- **Neuer separater Voice-Earnings-Collector** (`collectVoiceEarnings.js`,
+  eigener taeglicher Workflow 22:15 UTC+Backfill-Modus für die komplette
+  Kontohistorie seit 30.01.2025) speist diesen Tab.
+- **Kurs-Sparkline** im Header (USD/EUR, letzte 10 Tage, immer blau, mit
+  Trendpfeil+aktuellem Kurswert) - Code.gs liefert dafür jetzt den täglichen
+  FX-Kurs mit in der Tages-Historie.
+- **Fix: Trendfarbe in Feld4-6 war vertauscht** (Dashboard UND iOS-App) - der
+  Vergleichswert (Vorwoche/Vormonat/Vorjahr) wurde faelschlich eingefaerbt, der
+  aktuelle Wert blieb neutral. Jetzt umgekehrt: aktueller Wert orange/blau je nach
+  Trend, Vergleichswert immer weiss.
+- **Ferienradar**: Schuljahr 2027/28 ergänzt (KMK-Primärquelle FER2027_28.pdf),
+  2028/29 bereits als nächster Schritt identifiziert (KMK-Quelle verifiziert,
+  noch nicht eingepflegt).
+- Feinschliff: Feld4-6-Summen font-medium statt font-semibold (Lesbarkeit),
+  einheitliche größere Pfeil-Navigation (Balkendiagramm + Monatsnavigation).
+
 ## 2026-08-21
 
 - **App-Sync (Tagesabschluss)**: iOS-App zieht mit dem HTML-Dashboard gleich -
