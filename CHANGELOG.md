@@ -9,6 +9,23 @@ formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
 ## 2026-08-26
 
+- **Datenqualitäts-Korrektur: VoiceEarningsDaily vor dem 26.07.2026 nur Wochen- statt
+  Tagesgranularität**. Anlass: auffällige "April-Spitzen" bei Alexanders
+  Character-Nutzung (2025 und 2026) sollten auf einen konkreten Tag zurückgeführt
+  werden - stattdessen ergab die Analyse der Rohdaten, dass jede Stimme in diesem
+  Sheet bis 25.07.2026 nur EINE Zeile pro Woche hat (immer donnerstags, exakter
+  7-Tage-Abstand), erst ab 26.07.2026 (Start des täglichen "30d"-Collector-Laufs)
+  liegen echte Tagesdaten vor. Die zuvor im Code dokumentierte gegenteilige
+  Verifizierung ("CSV-Export liefert bei 'Last 3 years' trotzdem Tagesdaten") war
+  falsch - korrigiert in `collector/src/voiceEarningsReader.js`. Auswirkung: jede
+  Auswertung, die einen einzelnen Tag vor dem 26.07.2026 isolieren will, ist für
+  diesen Zeitraum nicht möglich; Monats-/Wochenvergleiche bleiben gültig (gleiche
+  Granularität durchgängig). Die April-Häufung selbst (Alexander 2025: 30,1→73,3 Mio
+  Zeichen März→April; 2026: 70,0→108,1 Mio) ist real, ihre genaue Ursache aber ohne
+  ElevenLabs-Marketplace-Detaildaten nicht abschließend bestimmbar - das stark
+  schwankende Zeichen/Dollar-Verhältnis in den Spitzenwochen (bis Faktor 10) deutet
+  auf Nutzung über ein günstigeres/schnelleres TTS-Modell statt auf mehr zahlende
+  Kunden hin.
 - **Details-Karte neu als Browser-Tabs**: "Alle Auszahlungen" (Ein-/Ausklapp-Feld
   mit internen Sub-Tabs) und die separate, immer sichtbare Ferienradar-Zeile
   zusammengelegt zu EINER immer sichtbaren Karte mit vier gleichrangigen
