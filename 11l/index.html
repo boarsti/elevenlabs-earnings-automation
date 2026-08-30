@@ -272,11 +272,12 @@
   #mcards .mc-r { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.12rem 0; }
   #mcards .mc-r .v {
     flex: 0 0 auto; white-space: nowrap;
-    font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
-    font-variant-numeric: tabular-nums; font-weight: 800; color: var(--text);
-    font-size: 0.9rem; line-height: 1.35;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums; font-feature-settings: "tnum";
+    font-weight: 700; color: var(--text);
+    font-size: 0.92rem; line-height: 1.35; letter-spacing: -0.01em;
   }
-  #mcards .mc-r.big .v { font-size: 1.12rem; line-height: 1.3; }
+  #mcards .mc-r.big .v { font-size: 1.08rem; line-height: 1.3; font-weight: 800; }
   #mcards .mc-r .v.amber { color: #FF8A1F; }
   #mcards .mc-r .v.blue { color: #3355FF; }
   #mcards .mc-r .v.dim { font-weight: 600; font-size: 0.85rem; color: var(--muted); }
@@ -378,8 +379,8 @@
         <div class="mc-r"><b class="v blue mcA-avg-proj">—</b><span class="l">Progn. Ø/Tag (diese KW)</span></div>
       </div>
       <div class="mc">
-        <div class="mc-r big"><b class="v amber mcB-week-v">—</b><span class="l">Diese Woche</span></div>
-        <div class="mc-r"><b class="v mcB-bisjetzt">—</b><span class="l">bis jetzt ca.</span></div>
+        <div class="mc-r big"><b class="v amber mcB-week-v">—</b><span class="l">Diese KW</span></div>
+        <div class="mc-r"><b class="v mcB-bisjetzt">—</b><span class="l">bis jetzt</span></div>
         <div class="mc-r"><b class="v mcB-gesamt">—</b><span class="l">aktuell gesamt</span></div>
         <div class="mc-r"><b class="v mcB-vorwoche">—</b><span class="l">Vorwoche gl. Zeitr.</span></div>
         <div class="mc-r"><b class="v blue mcB-progn-v">—</b><span class="l mcB-progn-l">Prognose</span></div>
@@ -391,7 +392,7 @@
         <div class="mc-r"><b class="v dim mcC-mon-prev">—</b><span class="l mcC-mon-prev-l">Vormonat</span></div>
       </div>
       <div class="mc">
-        <div class="mc-r big"><b class="v amber mcD-year">—</b><span class="l">Dieses Jahr (EUR)</span></div>
+        <div class="mc-r"><b class="v amber mcD-year">—</b><span class="l mcD-year-l">2026 bis —</span></div>
         <div class="mc-r"><b class="v dim mcD-year-prev">—</b><span class="l mcD-year-prev-l">Vergleich</span></div>
       </div>
     </div>
@@ -4091,7 +4092,10 @@ function syncMcards(data) {
   lbl(".mcC-mon-prev-l", strip(txt("thisMonthEurPrevLabel")) || "Vormonat");
   put(".mcC-mon-prev", "thisMonthEurPrev");
 
-  lbl(".mcD-year-prev-l", strip(txt("thisYearEurPrevLabel")) || "Vergleich");
+  const rY = new Date(data.readoutTimeWeekly);
+  const rd = (dt.match(/^(\d{1,2}\.\d{1,2}\.)/) || [])[1] || "";
+  lbl(".mcD-year-l", (isNaN(rY) ? "Jahr" : rY.getFullYear()) + " bis " + (rd || "—"));
+  lbl(".mcD-year-prev-l", "Vergleich bis " + (rd || "—"));
   put(".mcD-year", "thisYearEur");
   put(".mcD-year-prev", "thisYearEurPrev");
 }
