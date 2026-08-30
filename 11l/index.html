@@ -242,12 +242,16 @@
   #mbar .mb-sep { color: var(--card-border); margin: 0 0.1rem; }
   #mbar .mb-refresh { flex: 0 0 auto; background: none; border: none; color: var(--muted); font-size: 1.15rem; line-height: 1; padding: 0.2rem 0.25rem; }
 
-  /* Wertekacheln: 2 Spalten; K2 quer ueber beide, K1 links, K3 rechts daneben */
-  section.grid { grid-template-columns: 1fr 1fr !important; gap: 0.4rem !important; align-items: start; }
+  /* Wertekacheln: K1 schmal | K3 breit; K2 quer ueber beide */
+  section.grid { grid-template-columns: 5fr 7fr !important; gap: 0.4rem !important; align-items: start; }
+  section.grid > * { min-width: 0 !important; }               /* Grid-Items duerfen schrumpfen */
+  section.grid .card .info-row { flex-wrap: wrap !important; column-gap: 0.35rem; }
+  section.grid .card .info-label,
+  section.grid .card .info-value { white-space: normal !important; min-width: 0 !important; }
   #cardSinceYesterday { order: 1; }
   #cardAvg { order: 2; }
   #cardWeek { order: 3; grid-column: 1 / -1 !important; }
-  #cardsB { grid-template-columns: 1fr 1fr 1fr !important; gap: 0.35rem !important; }
+  #cardsB { grid-template-columns: 1fr 1fr 1fr !important; gap: 0.3rem !important; }
 
   section.grid .card { padding: 0.45rem 0.55rem !important; }
   section.grid .card > p:first-child { font-size: 0.6rem !important; margin-bottom: 0.05rem !important; }
@@ -3982,10 +3986,25 @@ function syncMbar(data) {
   set(".mb-fx", data.fxRateUsdEur
     ? "1$ = " + Number(data.fxRateUsdEur).toFixed(4).replace(".", ",") + " €"
     : "1$ = —");
-  // Mobile-Feinschliff: K1-Label auf "Seit HH:MM" verkuerzen (Desktop bleibt).
-  if (window.matchMedia("(max-width: 640px)").matches && seg[1]) {
-    const sl = document.getElementById("sinceLabel");
-    if (sl) sl.textContent = "Seit " + seg[1];
+  // Mobile-Feinschliff (Desktop bleibt unberuehrt):
+  if (window.matchMedia("(max-width: 640px)").matches) {
+    if (seg[1]) {
+      const sl = document.getElementById("sinceLabel");
+      if (sl) sl.textContent = "Seit " + seg[1];
+    }
+    // lange Zeilen-Labels kuerzen, damit die schmalen Kacheln nicht ueberlaufen
+    const relabel = (valId, txt) => {
+      const v = document.getElementById(valId);
+      const l = v && v.closest(".info-row") && v.closest(".info-row").querySelector(".info-label");
+      if (l) l.textContent = txt;
+    };
+    relabel("avgDailyPrev", "Vorwoche gl. Zeitr.");
+    relabel("thisWeekUsdPrev", "Vorwoche gl. Zeitr.");
+    const wpl = document.getElementById("weekProjectionLabel");
+    if (wpl && wpl.textContent.trim()) wpl.textContent = wpl.textContent.replace(/^Prognose/, "Progn.");
+    const adpl = document.getElementById("avgDailyProjection");
+    const adplLbl = adpl && adpl.closest(".info-row") && adpl.closest(".info-row").querySelector(".info-label");
+    if (adplLbl) adplLbl.textContent = "Progn. \u00d8/Tag (Woche)";
   }
 }
 (function () {
