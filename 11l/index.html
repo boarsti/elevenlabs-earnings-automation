@@ -25,6 +25,7 @@
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #mbar { display: none; }
   #mcards { display: none; }
+  .push-enable { display: none; }
   html, body { max-width: 100%; overflow-x: hidden; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, sans-serif; }
   .card {
@@ -239,6 +240,7 @@
   #mbar {
     display: grid !important; grid-template-columns: 1fr auto 1fr;
     align-items: center; column-gap: 0.4rem; margin-bottom: 0.55rem;
+    padding: 0 0.7rem;
   }
   #mbar .mb-logo {
     width: 68px; height: 68px; justify-self: center; object-fit: contain;
@@ -248,7 +250,7 @@
     min-width: 0; display: flex; flex-direction: column;
     font-size: 0.64rem; line-height: 1.4; color: var(--muted);
   }
-  #mbar .mb-left { justify-self: start; text-align: left; }
+  #mbar .mb-left { justify-self: start; text-align: left; padding-left: 0; }
   #mbar .mb-right-wrap {
     justify-self: end; display: flex; align-items: center; gap: 0.3rem; min-width: 0;
   }
@@ -263,6 +265,13 @@
   /* Desktop-Wertekacheln weg, eigene kompakte Mobil-Struktur (#mcards) */
   section.grid { display: none !important; }
   #mcards { display: block !important; }
+  .push-enable {
+    display: block; width: 100%; margin: 0 0 0.45rem; padding: 0.45rem;
+    font-size: 0.72rem; font-weight: 600;
+    background: var(--card-bg); color: var(--text);
+    border: 1px solid var(--card-border); border-radius: 9px; cursor: pointer;
+  }
+  .push-enable[hidden] { display: none !important; }
   #mcards .mc {
     background: var(--card-bg); border: 1px solid var(--card-border);
     border-radius: 10px; box-shadow: var(--card-shadow);
@@ -285,6 +294,7 @@
     margin-left: auto; text-align: right; color: var(--muted);
     font-size: 0.74rem; line-height: 1.3; align-self: center;
   }
+  #mcards .mc-r .l .yr { color: var(--text); font-weight: 700; }
 
   /* Verlauf: Balken bevorzugt, Linie nur wenn kein Balken da */
   #verlaufTitle { font-size: 0.85rem !important; margin-bottom: 0.35rem !important; }
@@ -301,6 +311,17 @@
   #voiceTableCol { width: 100% !important; }
   #payoutsView table, #voicesView table { font-size: 0.6rem !important; }
   #insightsPopover { max-width: 92vw !important; }
+
+  /* Wochenverlauf: schmal + einklappbar (Standard: zu) */
+  #verlaufCard { padding: 0.5rem 0.7rem !important; }
+  #verlaufCard #verlaufTitle {
+    margin: 0 !important; font-size: 0.85rem !important;
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; user-select: none;
+  }
+  #verlaufCard #verlaufTitle .verlauf-arrow::after { content: "\25be"; color: var(--muted); font-size: 0.9em; }
+  #verlaufCard.collapsed #verlaufTitle .verlauf-arrow::after { content: "\25b8"; }
+  #verlaufCard.collapsed > *:not(#verlaufTitle) { display: none !important; }
 }
 
 @media (max-width: 900px) and (orientation: landscape) and (pointer: coarse) {
@@ -367,6 +388,8 @@
         <button id="mRefresh" class="mb-refresh" title="Jetzt neu laden" aria-label="Aktualisieren">↻</button>
       </div>
     </div>
+
+    <button id="pushEnable" class="push-enable" hidden>🔔 Wochenwert aufs App-Icon</button>
 
     <!-- Mobile Wertekacheln (Nutzer-Vorgabe 30.08.2026): eigene, kompakte Struktur
          statt der Desktop-Kacheln; von syncMcards() aus den (versteckten) Desktop-
@@ -587,8 +610,8 @@
       </div>
     </section>
 
-    <section class="card p-3">
-      <h2 id="verlaufTitle" class="font-display font-bold mb-2">Wochenverlauf</h2>
+    <section id="verlaufCard" class="card p-3">
+      <h2 id="verlaufTitle" class="font-display font-bold mb-2">Wochenverlauf<span class="verlauf-arrow" aria-hidden="true"></span></h2>
       <!-- Registerlaschen-Optik wie beim Details-Tab-Strip unten (Nutzer-Anforderung
            26.08.2026: "TAGES, WOCHEN-, MONATS und JAHRES-, bzw. GESAMT-VERLAUFS-
            Ansichten exakt im gleichen Stil ... wie unten die Tabs" - siehe .tab-strip/
@@ -2043,6 +2066,7 @@ function render(data) {
   updateChart(currentRange);
   try { syncMbar(data); } catch (e) {}
   try { syncMcards(data); } catch (e) {}
+  try { updateBadge(); } catch (e) {}
 }
 
 let currentRange = "weekly";
@@ -4094,8 +4118,10 @@ function syncMcards(data) {
 
   const rY = new Date(data.readoutTimeWeekly);
   const rd = (dt.match(/^(\d{1,2}\.\d{1,2}\.)/) || [])[1] || "";
-  lbl(".mcD-year-l", (isNaN(rY) ? "Jahr" : rY.getFullYear()) + " bis " + (rd || "—"));
-  lbl(".mcD-year-prev-l", "Vergleich bis " + (rd || "—"));
+  const yNow = isNaN(rY) ? null : rY.getFullYear();
+  const el1 = root.querySelector(".mcD-year-l");
+  if (el1) el1.innerHTML = "bis " + (rd || "&mdash;") + (yNow ? '<b class="yr">' + yNow + "</b>" : "");
+  lbl(".mcD-year-prev-l", "Vergleich bis " + (rd || "—") + (yNow ? yNow - 1 : ""));
   put(".mcD-year", "thisYearEur");
   put(".mcD-year-prev", "thisYearEurPrev");
 }
@@ -4104,6 +4130,90 @@ function syncMcards(data) {
   const mr = document.getElementById("mRefresh");
   if (mr) mr.addEventListener("click", () => document.getElementById("refreshBtn").click());
 })();
+
+// --- Badge-Zahl aufs App-Icon (Web Push + in-App) ---
+const PUSH_VAPID_PUBLIC = "BHmbMgnwFjlf6tBvxzNGtaCrovxut0fRuoFeQ1Oy5zM3Oy8C63WL1TvGWh3Hj0Wr5T-O6VDkT2dOv6lKOi26JlM";
+function pushB64ToU8(b) {
+  const pad = "=".repeat((4 - (b.length % 4)) % 4);
+  const s = (b + pad).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(s);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+function updateBadge() {
+  try {
+    if (window.latestData && "setAppBadge" in navigator) {
+      navigator.setAppBadge(Math.round(window.latestData.thisWeekUsdNet || 0)).catch(() => {});
+    }
+  } catch (e) {}
+}
+async function pushSubscribe(reg) {
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: pushB64ToU8(PUSH_VAPID_PUBLIC),
+    });
+  }
+  await fetch("subscribe.php", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(sub),
+  });
+}
+function refreshPushBtn() {
+  const btn = document.getElementById("pushEnable");
+  if (!btn) return;
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  btn.hidden = !(supported && standalone && Notification.permission === "default");
+}
+async function initPush() {
+  if (!("serviceWorker" in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.register("sw.js");
+    if ("Notification" in window && Notification.permission === "granted") {
+      await pushSubscribe(reg);
+    }
+  } catch (e) { /* Push optional */ }
+  refreshPushBtn();
+}
+(function () {
+  const btn = document.getElementById("pushEnable");
+  if (btn) btn.addEventListener("click", async () => {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === "granted") {
+        const reg = await navigator.serviceWorker.ready;
+        await pushSubscribe(reg);
+        updateBadge();
+      }
+    } catch (e) {}
+    refreshPushBtn();
+  });
+})();
+initPush();
+
+// Wochenverlauf ein-/ausklappen (Mobil, Standard: zu; Zustand gemerkt)
+(function () {
+  const card = document.getElementById("verlaufCard");
+  const title = document.getElementById("verlaufTitle");
+  if (!card || !title) return;
+  const isMobile = () => window.matchMedia("(max-width: 640px)").matches;
+  let pref = null;
+  try { pref = localStorage.getItem("verlaufOpen"); } catch (e) {}
+  if (isMobile() && pref !== "1") card.classList.add("collapsed");
+  title.addEventListener("click", () => {
+    if (!isMobile()) return;
+    const nowCollapsed = card.classList.toggle("collapsed");
+    try { localStorage.setItem("verlaufOpen", nowCollapsed ? "0" : "1"); } catch (e) {}
+    if (!nowCollapsed) {
+      // Chart.js neu vermessen, nachdem der Container wieder sichtbar ist
+      try { window.dispatchEvent(new Event("resize")); } catch (e) {}
+    }
+  });
+})();
+
 
 document.getElementById("refreshBtn").addEventListener("click", async () => {
   const btn = document.getElementById("refreshBtn");

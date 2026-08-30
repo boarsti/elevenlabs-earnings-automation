@@ -19,3 +19,5 @@ ChatGPT-*.txt
 # iPhone-PWA (11l/) - echte Secrets, nur auf dem Server
 11l/config.php
 11l/.htpasswd
+11l/.subs/
+11l/.rl/

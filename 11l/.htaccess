@@ -4,8 +4,8 @@
   RewriteCond %{HTTPS} off
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,QSA]
 
-  # Interner Rate-Limit-Ordner nie über HTTP erreichbar.
-  RewriteRule (^|/)\.rl(/|$) - [F,L]
+  # Interne Ordner (Rate-Limit, Push-Abos) nie über HTTP erreichbar.
+  RewriteRule (^|/)\.(rl|subs)(/|$) - [F,L]
 </IfModule>
 
 # HSTS: jeder weitere Aufruf geht direkt über HTTPS.

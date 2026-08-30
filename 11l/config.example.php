@@ -16,3 +16,9 @@ define('AUTH_PASSWORD_HASH', '$2y$12$HIER_DER_BCRYPT_HASH');
 // Zufälliges Geheimnis zum Signieren des Session-Cookies (>= 32 Byte hex).
 //   Erzeugen:  openssl rand -hex 32
 define('SESSION_SECRET', 'HIER_32_ZUFALLS_BYTES_HEX');
+
+// Web-Push (Badge-Zahl aufs App-Icon). VAPID-Schlüsselpaar erzeugen z.B. mit:
+//   node -e "const c=require('crypto');const{publicKey,privateKey}=c.generateKeyPairSync('ec',{namedCurve:'prime256v1'});const b=x=>Buffer.from(x).toString('base64url');console.log(b(publicKey.export({type:'spki',format:'der'}).subarray(-65)));console.log(privateKey.export({type:'pkcs8',format:'pem'}))"
+define('VAPID_SUBJECT', 'mailto:DEINE@mail.de');
+define('VAPID_PUBLIC', 'HIER_DER_PUBLIC_KEY_BASE64URL');
+define('VAPID_PRIVATE_PEM', "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n");

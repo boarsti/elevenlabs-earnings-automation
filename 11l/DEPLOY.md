@@ -4,8 +4,10 @@
 
 1. Auf `www.thorsten-schmidt.de` den Ordner **`11l/`** (Webroot) – falls noch nicht da.
 2. Aus dem lokalen `11l/` hochladen bzw. überschreiben:
-   `index.html`, `11l.php`, `auth.php`, `guard.php`, `manifest.webmanifest`,
-   `icon-180.png`, `icon-192.png`, `icon-512.png`, `.htaccess`, `config.php`
+   `index.html`, `11l.php`, `auth.php`, `guard.php`, `subscribe.php`,
+   `push-cron.php`, `sw.js`, `manifest.webmanifest`,
+   `icon-180.png`, `icon-192.png`, `icon-512.png`, `vendor/` (ganzer Ordner:
+   `tailwind.css`, `chart.umd.min.js`, `logo.png`), `.htaccess`, `config.php`
    *(NICHT nötig: `config.example.php`, `icon-source.png`, `tests/`, diese `DEPLOY.md`)*
 3. `config.php` ist bereits mit allen echten Werten gefüllt (Brücke + Passwort-Hash +
    Session-Geheimnis). Einfach mit hochladen.
@@ -47,3 +49,22 @@ bleiben gültig — um alle Geräte abzumelden, zusätzlich `SESSION_SECRET` neu
 - [ ] Bei TLS-terminierendem Proxy/Load-Balancer davor: HTTPS-Umleitung prüfen
       (dann `%{HTTPS}` durch `%{HTTP:X-Forwarded-Proto}` ersetzen)
 - [ ] optional: Icon lang drücken → „Face ID anfordern"
+
+## Badge-Zahl aufs App-Icon (Web Push)
+
+1. **Cronjob bei STRATO anlegen** (Panel → „Cron Jobs" / „geplante Aufgaben"):
+   ```
+   0 8 * * *   php /mnt/web203/a1/23/58788023/htdocs/thorsten-schmidt.de/11l/push-cron.php
+   ```
+   (Pfad = derselbe wie beim `AuthUserFile` früher; STRATO zeigt den absoluten Pfad
+   im Panel. Läuft einmal täglich um 8:00.)
+2. Auf dem iPhone die App vom Home-Bildschirm öffnen → Button **„🔔 Wochenwert
+   aufs App-Icon"** antippen → „Erlauben".
+3. Test: `php .../11l/push-cron.php` von Hand in einer STRATO-SSH-Konsole
+   ausführen → Ausgabe `gesendet: 1, entfernt: 0` → auf dem iPhone kommt eine
+   Mitteilung „Diese KW: … $" und die rote Zahl erscheint am Icon.
+
+- Der Badge aktualisiert sich außerdem **jedes Mal beim Öffnen der App** sofort
+  auf den aktuellen Wochenwert (kein Push nötig).
+- iOS verlangt pro Push **eine sichtbare Mitteilung** — deshalb nur 1×/Tag.
+- Push-Abos liegen in `11l/.subs/` (automatisch angelegt, per `.htaccess` gesperrt).
