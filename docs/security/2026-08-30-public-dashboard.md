@@ -12,16 +12,15 @@
 | Brücken-Token im ausgelieferten `11l/`-HTML | im `11l/`-Deliverable nur noch serverseitig in `11l/config.php` (gitignored) |
 | kein Zugriffsschutz nötig | HTTP Basic Auth über den ganzen Ordner, HTTPS erzwungen |
 
-> ⚠️ **Offen (nicht durch dieses Feature behoben):** Dasselbe `ACCESS_TOKEN` steht
-> weiterhin im Klartext in drei **committeten, öffentlichen** Repo-Dateien
-> (`apps-script/Code.gs`, `html-dashboard/index.html`, `ios-app/.../Config.swift`)
-> und die Apps-Script-Web-App ist „für jeden" freigegeben. Damit ist der
-> Datenendpunkt der Brücke aktuell **ohne** den `/11l/`-Login erreichbar
-> (`curl ".../exec?token=…"`). Der `11l.php`-Proxy + das Login schützen nur die
-> `/11l/`-Oberfläche, nicht die Brücke selbst.
-> **Erforderlich:** `ACCESS_TOKEN` in den Apps-Script-Skripteigenschaften
-> rotieren, neuen Wert **nur** in `11l/config.php`, die drei Altdateien auf
-> `PropertiesService` bzw. Platzhalter umstellen. Danach ist das alte Token wertlos
+> ✅ **Erledigt am 30.08.2026 (abends):** `ACCESS_TOKEN` rotiert. Neuer Wert liegt
+> nur noch in der Apps-Script-Skripteigenschaft `ACCESS_TOKEN` und in
+> `11l/config.php` (gitignored). `Code.gs` liest ihn per `PropertiesService`;
+> `html-dashboard/index.html` (stillgelegt) und `ios-app/.../Config.swift`
+> (nicht weiterverfolgt) haben nur noch Platzhalter. Verifiziert: alter Token →
+> `{"error":"unauthorized"}`, neuer Token → Daten. Das alte Token bleibt im
+> Git-**Verlauf** (Commit `c9adabb` u. a.), ist aber wertlos – History-Umschreiben
+> unnötig. Die Apps-Script-Web-App bleibt „für jeden" freigegeben, aber ohne
+> gültigen Token nutzlos.
 > (History-Purge optional).
 
 ## Neue Angriffsflächen & Absicherung

@@ -6,7 +6,9 @@
  * Deployment: Erweiterungen > Apps Script > dieses Skript einfügen > Bereitstellen >
  * Web App ("Wer hat Zugriff": Jeder). Siehe README.md in diesem Ordner.
  */
-const ACCESS_TOKEN = "1088d19ba9d9fb5910f0e9b2ee07fea7"; // rotiert am 19.08.2026 (Security-Audit)
+// Token liegt ausschliesslich als Skripteigenschaft (PropertiesService), nie im Code
+// (rotiert am 30.08.2026). Setzen: Projekteinstellungen > Skripteigenschaften > ACCESS_TOKEN.
+const ACCESS_TOKEN = PropertiesService.getScriptProperties().getProperty('ACCESS_TOKEN');
 const STALE_AFTER_MINUTES = 90; // an die ~stuendliche GitHub-Actions-Taktung angepasst (Nutzer-Feedback 19.08.2026)
 // GitHub-Repo des Collector-Workflows (siehe .github/workflows/collect.yml) - kein
 // Geheimnis, daher hier direkt im Code statt als Script-Property.
