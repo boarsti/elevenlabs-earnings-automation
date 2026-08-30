@@ -1,8 +1,9 @@
 <?php
-// Taeglicher Web-Push-Sender (CLI, via Cronjob:  0 8 * * *  php /pfad/11l/push-cron.php).
-// Schickt einen "leeren" VAPID-Push an jedes Abo. Der Service Worker (sw.js) holt
-// dann selbst die aktuellen Zahlen und setzt Badge + Mitteilung.
-// Kein Payload -> keine AES-GCM-Verschluesselung noetig, nur die VAPID-Signatur.
+// Web-Push-Sender (CLI, via Cronjob alle 30 Min:  */30 * * * *  php /pfad/11l/push-cron.php).
+// Holt den aktuellen Wochenwert direkt von der Brücke und schickt NUR dann einen
+// Push, wenn sich die (gerundete) Zahl seit dem letzten Push geändert hat – plus
+// ein Heartbeat alle 6 h. Der Push ist leer (keine AES-GCM-Verschlüsselung nötig);
+// der Service Worker (sw.js) holt selbst die Zahlen und setzt Badge + Mitteilung.
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
@@ -17,19 +18,51 @@ if (!is_dir($dir)) {
     exit(0);
 }
 
-// Sicherung gegen doppelte Cron-Laeufe: max. 1x pro 12h.
-$stamp = $dir . '/_last';
-if (is_file($stamp) && (time() - (int) file_get_contents($stamp)) < 12 * 3600) {
-    fwrite(STDERR, "zu frueh seit letztem Lauf\n");
+$stateFile = $dir . '/_state.json';
+$state = is_file($stateFile) ? (json_decode((string) file_get_contents($stateFile), true) ?: []) : [];
+$lastVal  = $state['value'] ?? null;
+$lastPush = (int) ($state['pushed'] ?? 0);
+$now = time();
+
+// Doppelte Cron-Läufe abfangen (min. 20 Min Abstand).
+if (($now - (int) ($state['ran'] ?? 0)) < 20 * 60) {
+    exit(0);
+}
+$state['ran'] = $now;
+@file_put_contents($stateFile, json_encode($state), LOCK_EX);
+
+// Aktuellen Wochenwert von der Brücke holen.
+$curVal = null;
+$ch = curl_init(BRIDGE_URL . '?token=' . rawurlencode(BRIDGE_TOKEN));
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_FOLLOWLOCATION => true,
+    CURLOPT_MAXREDIRS      => 5,
+    CURLOPT_CONNECTTIMEOUT => 10,
+    CURLOPT_TIMEOUT        => 20,
+]);
+$body = curl_exec($ch);
+curl_close($ch);
+if ($body !== false) {
+    $d = json_decode($body, true);
+    if (isset($d['thisWeekUsdNet']) && is_numeric($d['thisWeekUsdNet'])) {
+        $curVal = (int) round($d['thisWeekUsdNet']);
+    }
+}
+
+$changed   = $curVal !== null && $curVal !== $lastVal;
+$heartbeat = ($now - $lastPush) > 6 * 3600;
+if (!$changed && !$heartbeat) {
+    fwrite(STDOUT, "keine Änderung ($curVal), kein Push\n");
     exit(0);
 }
 
+// ---- VAPID-Signatur + Versand ----
 function b64url(string $d): string
 {
     return rtrim(strtr(base64_encode($d), '+/', '-_'), '=');
 }
 
-// DER-ECDSA-Signatur -> rohe 64 Byte (r||s), je 32 Byte links mit 0 aufgefuellt.
 function ecdsa_der_to_raw(string $der): string
 {
     $o = 0;
@@ -71,7 +104,7 @@ function vapid_jwt(string $endpoint): string
     $input = $header . '.' . $payload;
     $pk = openssl_pkey_get_private(VAPID_PRIVATE_PEM);
     if ($pk === false) {
-        throw new RuntimeException('VAPID_PRIVATE_PEM ungueltig');
+        throw new RuntimeException('VAPID_PRIVATE_PEM ungültig');
     }
     if (!openssl_sign($input, $der, $pk, OPENSSL_ALGO_SHA256)) {
         throw new RuntimeException('openssl_sign fehlgeschlagen');
@@ -84,6 +117,9 @@ $sent = 0;
 $gone = 0;
 
 foreach ($subs as $file) {
+    if (basename($file)[0] === '_') {
+        continue;
+    }
     $sub = json_decode((string) file_get_contents($file), true);
     if (!is_array($sub) || empty($sub['endpoint'])) {
         continue;
@@ -118,9 +154,12 @@ foreach ($subs as $file) {
     } elseif ($code >= 200 && $code < 300) {
         $sent++;
     } else {
-        fwrite(STDERR, "Push HTTP $code fuer " . substr($sub['endpoint'], 0, 40) . "...\n");
+        fwrite(STDERR, "Push HTTP $code für " . substr($sub['endpoint'], 0, 40) . "...\n");
     }
 }
 
-@file_put_contents($stamp, (string) time(), LOCK_EX);
-fwrite(STDOUT, "gesendet: $sent, entfernt: $gone\n");
+$state['value']  = $curVal ?? $lastVal;
+$state['pushed'] = $now;
+@file_put_contents($stateFile, json_encode($state), LOCK_EX);
+
+fwrite(STDOUT, "Wert $curVal, gesendet: $sent, entfernt: $gone\n");

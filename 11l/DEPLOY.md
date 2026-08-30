@@ -52,19 +52,22 @@ bleiben gültig — um alle Geräte abzumelden, zusätzlich `SESSION_SECRET` neu
 
 ## Badge-Zahl aufs App-Icon (Web Push)
 
-1. **Cronjob bei STRATO anlegen** (Panel → „Cron Jobs" / „geplante Aufgaben"):
+1. **Cronjob bei STRATO anlegen** (Panel → „Cron Jobs"): Wiederholung **stündlich**,
+   Kommandozeile:
    ```
-   0 8 * * *   php /mnt/web203/a1/23/58788023/htdocs/thorsten-schmidt.de/11l/push-cron.php
+   php /mnt/web203/a1/23/58788023/htdocs/thorsten-schmidt.de/11l/push-cron.php
    ```
-   (Pfad = derselbe wie beim `AuthUserFile` früher; STRATO zeigt den absoluten Pfad
-   im Panel. Läuft einmal täglich um 8:00.)
+   (Pfad = derselbe wie beim `AuthUserFile` früher.) Das Skript sendet nur dann
+   einen Push, wenn sich der gerundete Wochenwert seit dem letzten Mal geändert
+   hat – plus alle 6 h ein Heartbeat. Stündlicher Cron ≠ stündliche Mitteilungen.
 2. Auf dem iPhone die App vom Home-Bildschirm öffnen → Button **„🔔 Wochenwert
    aufs App-Icon"** antippen → „Erlauben".
 3. Test: `php .../11l/push-cron.php` von Hand in einer STRATO-SSH-Konsole
-   ausführen → Ausgabe `gesendet: 1, entfernt: 0` → auf dem iPhone kommt eine
+   ausführen → Ausgabe `Wert 172, gesendet: 1, entfernt: 0` → auf dem iPhone kommt eine
    Mitteilung „Diese KW: … $" und die rote Zahl erscheint am Icon.
 
 - Der Badge aktualisiert sich außerdem **jedes Mal beim Öffnen der App** sofort
   auf den aktuellen Wochenwert (kein Push nötig).
-- iOS verlangt pro Push **eine sichtbare Mitteilung** — deshalb nur 1×/Tag.
+- iOS verlangt pro Push **eine sichtbare Mitteilung** — deshalb sendet der Cron
+  nur bei geänderter Zahl (+ 6-h-Heartbeat), nicht bei jedem Lauf.
 - Push-Abos liegen in `11l/.subs/` (automatisch angelegt, per `.htaccess` gesperrt).
