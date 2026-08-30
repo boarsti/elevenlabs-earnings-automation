@@ -5,16 +5,22 @@
 // ein Heartbeat alle 6 h. Der Push ist leer (keine AES-GCM-Verschlüsselung nötig);
 // der Service Worker (sw.js) holt selbst die Zahlen und setzt Badge + Mitteilung.
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit("nur CLI\n");
-}
-
 require_once __DIR__ . '/config.php';
+
+$viaHttp = PHP_SAPI !== 'cli';
+if ($viaHttp) {
+    header('Content-Type: text/plain; charset=utf-8');
+    if (!defined('CRON_KEY') || !isset($_GET['key']) || !hash_equals(CRON_KEY, (string) $_GET['key'])) {
+        http_response_code(403);
+        exit("verboten\n");
+    }
+}
+function say(string $m): void { echo $m; }
+function warn(string $m): void { echo $m; error_log('[11l-push] ' . trim($m)); }
 
 $dir = __DIR__ . '/.subs';
 if (!is_dir($dir)) {
-    fwrite(STDERR, "keine Abos\n");
+    say("keine Abos\n");
     exit(0);
 }
 
@@ -24,10 +30,11 @@ $lastVal  = $state['value'] ?? null;
 $lastPush = (int) ($state['pushed'] ?? 0);
 $now = time();
 
-// Doppelte Cron-Läufe abfangen (min. 20 Min Abstand).
-if (($now - (int) ($state['ran'] ?? 0)) < 20 * 60) {
+// Doppelte Cron-Läufe abfangen (min. 20 Min Abstand) - manueller URL-Aufruf ignoriert das.
+if (!$viaHttp && ($now - (int) ($state['ran'] ?? 0)) < 20 * 60) {
     exit(0);
 }
+$force = $viaHttp && isset($_GET['force']);
 $state['ran'] = $now;
 @file_put_contents($stateFile, json_encode($state), LOCK_EX);
 
@@ -52,8 +59,8 @@ if ($body !== false) {
 
 $changed   = $curVal !== null && $curVal !== $lastVal;
 $heartbeat = ($now - $lastPush) > 6 * 3600;
-if (!$changed && !$heartbeat) {
-    fwrite(STDOUT, "keine Änderung ($curVal), kein Push\n");
+if (!$force && !$changed && !$heartbeat) {
+    say("keine Änderung ($curVal), kein Push\n");
     exit(0);
 }
 
@@ -127,7 +134,7 @@ foreach ($subs as $file) {
     try {
         $jwt = vapid_jwt($sub['endpoint']);
     } catch (Throwable $e) {
-        fwrite(STDERR, 'JWT-Fehler: ' . $e->getMessage() . "\n");
+        warn('JWT-Fehler: ' . $e->getMessage() . "\n");
         exit(1);
     }
 
@@ -154,7 +161,7 @@ foreach ($subs as $file) {
     } elseif ($code >= 200 && $code < 300) {
         $sent++;
     } else {
-        fwrite(STDERR, "Push HTTP $code für " . substr($sub['endpoint'], 0, 40) . "...\n");
+        warn("Push HTTP $code für " . substr($sub['endpoint'], 0, 40) . "...\n");
     }
 }
 
@@ -162,4 +169,4 @@ $state['value']  = $curVal ?? $lastVal;
 $state['pushed'] = $now;
 @file_put_contents($stateFile, json_encode($state), LOCK_EX);
 
-fwrite(STDOUT, "Wert $curVal, gesendet: $sent, entfernt: $gone\n");
+say("Wert $curVal, gesendet: $sent, entfernt: $gone\n");
