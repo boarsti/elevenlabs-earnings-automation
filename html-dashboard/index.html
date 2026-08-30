@@ -2768,14 +2768,22 @@ function updateChart(range) {
         let readoutLabel = "";
         let referenceLines = [];
         if (barChartOffset === 0) {
-          // Die Balken sind Montag-verankert (Kalenderwoche), die tatsaechliche
-          // Abrechnungsperiode beginnt aber erst mit der Ablesezeit - Tage davor
-          // gehoeren noch zur Vorwoche (Nutzer-Feedback 20.08.2026: "optisch
-          // kenntlich machen, ab welchem Tag die neue Zeitrechnung laeuft").
+          // Bugfix (27.08.2026, Nutzer-Feedback: "da steht FALSCH neue Woche ab Do
+          // 27.08., 22:41. Richtig war gestern, 26.08. 22:41."): weekCmp.thisWeekMondayIso
+          // ist seit dem "eigener Rollover statt Kalenderwoche"-Umbau (26.08.2026) TROTZ
+          // des Namens keine Kalender-Montag mehr, sondern bereits der echte Rollover-Tag
+          // selbst (thisWeek[0].date, siehe buildWeekCompare) - der Kommentar oben
+          // ("Montag-verankert") ist seitdem veraltet. readoutTimeWeekly faellt auf
+          // GENAU diesen Tag, meist spaetabends (z.B. 22:41) - die alte Rechnung verglich
+          // aber Millisekunden gegen UTC-Mitternacht und rundete (Math.round) einen
+          // Spaetabend-Zeitpunkt (Tagesanteil >0.5) faelschlich auf den NAECHSTEN Tag
+          // hoch, obwohl er noch zum Ankertag selbst gehoert. Jetzt reiner Kalendertag-
+          // Vergleich (Europe/Berlin) ohne Uhrzeit-Anteil, robust gegen diese Rundung.
           if (latestData.readoutTimeWeekly && weekCmp.thisWeekMondayIso) {
-            const mondayMs = new Date(weekCmp.thisWeekMondayIso + "T00:00:00Z").getTime();
-            const readoutMs = new Date(latestData.readoutTimeWeekly).getTime();
-            const idx = Math.round((readoutMs - mondayMs) / (24 * 60 * 60 * 1000));
+            const readoutDateBerlin = new Date(latestData.readoutTimeWeekly).toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" });
+            const anchorMs = new Date(weekCmp.thisWeekMondayIso + "T00:00:00Z").getTime();
+            const readoutDateMs = new Date(readoutDateBerlin + "T00:00:00Z").getTime();
+            const idx = Math.round((readoutDateMs - anchorMs) / (24 * 60 * 60 * 1000));
             if (idx >= 0 && idx <= 6) readoutDayIndex = idx;
           }
           const readoutTimeLabel = latestData.readoutTimeWeekly
