@@ -236,20 +236,23 @@
 
   /* Volle <header> weg, kompakte Leiste stattdessen */
   header { display: none !important; }
-  #mbar { display: flex !important; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+  #mbar { display: flex !important; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem; }
   #mbar .mb-logo {
-    width: 38px; height: 38px; flex: 0 0 auto; border-radius: 9px;
-    background: transparent; border: 1px solid var(--card-border); padding: 3px; object-fit: contain;
+    width: 46px; height: 46px; flex: 0 0 auto; object-fit: contain;
+    background: transparent; border: 0;
   }
-  #mbar .mb-info {
-    flex: 1 1 auto; min-width: 0; font-size: 0.64rem; line-height: 1.5; color: var(--muted);
-    display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.3rem; row-gap: 0.05rem;
+  #mbar .mb-side {
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column;
+    font-size: 0.64rem; line-height: 1.4; color: var(--muted);
   }
-  #mbar .mb-info b { color: var(--text); font-weight: 700; }
-  #mbar .mb-sep { color: var(--card-border); }
-  #mbar .mb-fx-wrap { margin-left: auto; white-space: nowrap; }
-  #mbar .mb-fx-wrap .mb-sep { display: none; }
-  #mbar .mb-refresh { flex: 0 0 auto; background: none; border: none; color: var(--muted); font-size: 1.1rem; line-height: 1; padding: 0.2rem 0.25rem; align-self: center; }
+  #mbar .mb-left { text-align: right; }
+  #mbar .mb-right { text-align: left; }
+  #mbar .mb-side .mb-k { color: var(--muted); }
+  #mbar .mb-side b { color: var(--text); font-weight: 700; }
+  #mbar .mb-refresh {
+    flex: 0 0 auto; background: none; border: none; color: var(--muted);
+    font-size: 1.2rem; line-height: 1; padding: 0.25rem; align-self: center;
+  }
 
   /* Desktop-Wertekacheln weg, eigene kompakte Mobil-Struktur (#mcards) */
   section.grid { display: none !important; }
@@ -257,34 +260,24 @@
   #mcards .mc {
     background: var(--card-bg); border: 1px solid var(--card-border);
     border-radius: 10px; box-shadow: var(--card-shadow);
-    padding: 0.5rem 0.6rem; margin-bottom: 0.4rem;
+    padding: 0.4rem 0.7rem; margin-bottom: 0.4rem;
   }
-  #mcards .mc-split { display: flex; gap: 0.55rem; align-items: stretch; }
-  #mcards .mc-split > .mc-col-l { flex: 0 0 40%; }
-  #mcards .mc-split > .mc-col-r {
-    flex: 1 1 auto; min-width: 0;
-    border-left: 1px solid var(--card-border); padding-left: 0.55rem;
-  }
-  #mcards .mc-split-eq > .mc-col-l, #mcards .mc-split-eq > .mc-col-r { flex: 1 1 50%; }
-  #mcards .mc-lbl { margin: 0 0 0.1rem; font-size: 0.58rem; color: var(--muted); font-weight: 500; }
-  #mcards .mc-big {
-    margin: 0; font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
-    font-weight: 800; font-size: 1.45rem; line-height: 1.05; color: var(--text);
-    font-variant-numeric: tabular-nums;
-  }
-  #mcards .mc-amber { color: #FF8A1F; }
-  #mcards .mc-rows { margin-top: 0.4rem; padding-top: 0.35rem; border-top: 1px solid var(--card-border); }
-  #mcards .mc-row {
-    display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline;
-    font-size: 0.6rem; line-height: 1.55; color: var(--muted);
+  /* Jede Kennzahl = eine Zeile: Wert links (bündig), Label rechts (bündig) */
+  #mcards .mc-r { display: flex; align-items: baseline; gap: 0.7rem; padding: 0.09rem 0; }
+  #mcards .mc-r .v {
+    flex: 0 0 auto; white-space: nowrap;
     font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums; font-weight: 800; color: var(--text);
+    font-size: 0.98rem; line-height: 1.3;
   }
-  #mcards .mc-row b { color: var(--text); font-weight: 700; text-align: right; }
-  #mcards .mc-col-r .mc-row { margin-top: 0.1rem; }
-  #mcards .mc-row-lg { flex-wrap: wrap; column-gap: 0.35rem; row-gap: 0; font-size: 0.6rem; padding: 0.12rem 0; justify-content: flex-start; }
-  #mcards .mc-row-lg span { color: var(--muted); flex: 0 0 auto; }
-  #mcards .mc-row-lg b { color: var(--text); font-weight: 700; font-size: 0.85rem; text-align: left; }
-  #mcards .mc-row-lg i { color: var(--muted); font-style: normal; font-size: 0.9em; margin-left: auto; }
+  #mcards .mc-r.big .v { font-size: 1.5rem; line-height: 1.2; }
+  #mcards .mc-r .v.amber { color: #FF8A1F; }
+  #mcards .mc-r .v.blue { color: #3355FF; }
+  #mcards .mc-r .v.dim { font-weight: 600; font-size: 0.9rem; color: var(--muted); }
+  #mcards .mc-r .l {
+    margin-left: auto; text-align: right; color: var(--muted);
+    font-size: 0.62rem; line-height: 1.25; align-self: center;
+  }
 
   /* Verlauf: Balken bevorzugt, Linie nur wenn kein Balken da */
   #verlaufTitle { font-size: 0.85rem !important; margin-bottom: 0.35rem !important; }
@@ -354,12 +347,14 @@
          Logo + eine/zwei Zeilen mit Senkrechtstrichen + Refresh. Gefuellt von syncMbar()
          am Ende von render(); die volle <header> wird per @media ausgeblendet. -->
     <div id="mbar">
-      <img src="vendor/logo.png" alt="" class="mb-logo" />
-      <div class="mb-info">
-        Start: <b class="mb-date">—</b> <span class="mb-sep">|</span> <b class="mb-time">—</b>
-        <span class="mb-sep">|</span> <b class="mb-start">—</b>
-        <span class="mb-sep">|</span> Update <b class="mb-upd">—</b>
-        <span class="mb-fx-wrap"><span class="mb-sep">|</span> <b class="mb-fx">—</b></span>
+      <div class="mb-side mb-left">
+        <span><span class="mb-k">Start</span> <b class="mb-date">—</b></span>
+        <b class="mb-time">—</b>
+      </div>
+      <img src="vendor/logo.png" alt="11l" class="mb-logo" />
+      <div class="mb-side mb-right">
+        <span><span class="mb-k">Update</span> <b class="mb-upd">—</b></span>
+        <b class="mb-fx">—</b>
       </div>
       <button id="mRefresh" class="mb-refresh" title="Jetzt neu laden" aria-label="Aktualisieren">↻</button>
     </div>
@@ -368,59 +363,30 @@
          statt der Desktop-Kacheln; von syncMcards() aus den (versteckten) Desktop-
          Elementen befuellt. Desktop-<section class="grid"> wird per @media versteckt. -->
     <div id="mcards">
-      <!-- Karte A: Seit HH:MM  |  Ø pro Tag -->
       <div class="mc">
-        <div class="mc-split">
-          <div class="mc-col mc-col-l">
-            <p class="mc-lbl mcA-since-lbl">Seit —</p>
-            <p class="mc-big mcA-since-v">—</p>
-          </div>
-          <div class="mc-col mc-col-r">
-            <p class="mc-lbl">Ø pro Tag (diese Woche)</p>
-            <p class="mc-big mcA-avg-v">—</p>
-            <div class="mc-row"><span>Vorwoche gl. Zeitr.</span><b class="mcA-avg-prev">—</b></div>
-            <div class="mc-row"><span>Progn. Ø/Tag (Woche)</span><b class="mcA-avg-proj">—</b></div>
-          </div>
-        </div>
+        <div class="mc-r big"><b class="v mcA-since-v">—</b><span class="l mcA-since-l">Seit —</span></div>
+        <div class="mc-r big"><b class="v mcA-avg-v">—</b><span class="l">Ø pro Tag (diese KW)</span></div>
+        <div class="mc-r"><b class="v mcA-avg-prev">—</b><span class="l">Vorwoche</span></div>
+        <div class="mc-r"><b class="v blue mcA-avg-proj">—</b><span class="l">Progn. Ø/Tag (diese KW)</span></div>
       </div>
-      <!-- Karte B: Diese Woche -->
       <div class="mc">
-        <div class="mc-split mc-split-eq">
-          <div class="mc-col mc-col-l">
-            <p class="mc-lbl">Diese Woche</p>
-            <p class="mc-big mc-amber mcB-week-v">—</p>
-          </div>
-          <div class="mc-col mc-col-r">
-            <p class="mc-lbl">bis jetzt ca.</p>
-            <p class="mc-big mcB-bisjetzt">—</p>
-          </div>
-        </div>
-        <div class="mc-rows">
-          <div class="mc-row"><span>aktuell gesamt</span><b class="mcB-gesamt">—</b></div>
-          <div class="mc-row"><span>Vorwoche gl. Zeitr.</span><b class="mcB-vorwoche">—</b></div>
-          <div class="mc-row"><span class="mcB-progn-l">Prognose</span><b class="mcB-progn-v">—</b></div>
-        </div>
+        <div class="mc-r big"><b class="v amber mcB-week-v">—</b><span class="l">Diese Woche</span></div>
+        <div class="mc-r"><b class="v mcB-bisjetzt">—</b><span class="l">bis jetzt ca.</span></div>
+        <div class="mc-r"><b class="v mcB-gesamt">—</b><span class="l">aktuell gesamt</span></div>
+        <div class="mc-r"><b class="v mcB-vorwoche">—</b><span class="l">Vorwoche gl. Zeitr.</span></div>
+        <div class="mc-r"><b class="v blue mcB-progn-v">—</b><span class="l mcB-progn-l">Prognose</span></div>
       </div>
-      <!-- Karte C: Letzte Abrechnung + Monat -->
       <div class="mc">
-        <div class="mc-row mc-row-lg"><span class="mcC-abr-l">Letzte Abrechnung</span><b class="mcC-abr">—</b><i class="mcC-abr-prev">—</i></div>
-        <div class="mc-row mc-row-lg"><span class="mcC-mon-l">Monat</span><b class="mcC-mon">—</b><i class="mcC-mon-prev">—</i></div>
+        <div class="mc-r"><b class="v mcC-abr">—</b><span class="l">Letzte Abrechnung</span></div>
+        <div class="mc-r"><b class="v dim mcC-abr-prev">—</b><span class="l">Vorwoche</span></div>
+        <div class="mc-r"><b class="v mcC-mon">—</b><span class="l mcC-mon-l">Monat</span></div>
+        <div class="mc-r"><b class="v dim mcC-mon-prev">—</b><span class="l mcC-mon-prev-l">Vormonat</span></div>
       </div>
-      <!-- Karte D: Dieses Jahr -->
       <div class="mc">
-        <div class="mc-split">
-          <div class="mc-col mc-col-l">
-            <p class="mc-lbl">Dieses Jahr (EUR)</p>
-            <p class="mc-big mc-amber mcD-year">—</p>
-          </div>
-          <div class="mc-col mc-col-r">
-            <p class="mc-lbl mcD-year-prev-l">Vergleich</p>
-            <p class="mc-big mcD-year-prev">—</p>
-          </div>
-        </div>
+        <div class="mc-r big"><b class="v amber mcD-year">—</b><span class="l">Dieses Jahr (EUR)</span></div>
+        <div class="mc-r"><b class="v dim mcD-year-prev">—</b><span class="l mcD-year-prev-l">Vergleich</span></div>
       </div>
     </div>
-
 
     <!-- Kompakte Einzeilen-Kopfzeile (Nutzer-Feedback 20.08.2026: "Bildschirm-
          füllender", auf 1920x1080 soll alles bis inkl. "Alle Auszahlungen"
@@ -4054,7 +4020,7 @@ function syncMbar(data) {
     ? new Date(data.lastUpdated).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
     : "—");
   set(".mb-fx", data.fxRateUsdEur
-    ? "1$ = " + Number(data.fxRateUsdEur).toFixed(4).replace(".", ",") + " €"
+    ? "1$ = " + Number(data.fxRateUsdEur).toFixed(3).replace(".", ",") + " €"
     : "1$ = —");
   // Mobile-Feinschliff (Desktop bleibt unberuehrt):
   if (window.matchMedia("(max-width: 640px)").matches) {
@@ -4082,17 +4048,21 @@ function syncMbar(data) {
 function syncMcards(data) {
   const root = document.getElementById("mcards");
   if (!root) return;
-  const txt = (id) => { const e = document.getElementById(id); return e ? (e.textContent || "").trim() || "—" : "—"; };
+  const txt = (id) => { const e = document.getElementById(id); return e ? (e.textContent || "").trim() : ""; };
   const col = (id) => { const e = document.getElementById(id); return e ? (e.style.color || "") : ""; };
   const put = (sel, id) => {
     const d = root.querySelector(sel); if (!d) return;
-    d.textContent = txt(id); d.style.color = col(id);
+    const t = txt(id);
+    d.textContent = t || "—";
+    const c = col(id);
+    if (c && !d.classList.contains("amber") && !d.classList.contains("blue")) d.style.color = c;
   };
   const lbl = (sel, s2) => { const d = root.querySelector(sel); if (d) d.textContent = s2; };
+  const strip = (x) => (x || "").replace(/\s*\(EUR\)\s*/i, "").trim();
 
   const dt = (fmtShortDateTime(data.readoutTimeWeekly) || "").trim();
   const tm = dt.match(/(\d{1,2}:\d{2})\s*$/);
-  lbl(".mcA-since-lbl", "Seit " + (tm ? tm[1] : "—"));
+  lbl(".mcA-since-l", "Seit " + (tm ? tm[1] : "—"));
   put(".mcA-since-v", "sinceYesterday");
   put(".mcA-avg-v", "avgDaily");
   put(".mcA-avg-prev", "avgDailyPrev");
@@ -4103,20 +4073,17 @@ function syncMcards(data) {
   put(".mcB-gesamt", "currentTotalValue");
   put(".mcB-vorwoche", "thisWeekUsdPrev");
   const wpl = (txt("weekProjectionLabel") || "Prognose").replace(/^Prognose\b/, "Progn.");
-  lbl(".mcB-progn-l", wpl && wpl !== "—" ? wpl : "Progn.");
+  lbl(".mcB-progn-l", wpl || "Progn.");
   put(".mcB-progn-v", "weekProjection");
 
-  lbl(".mcC-abr-l", "Letzte Abrechnung");
   put(".mcC-abr", "thisWeekEur");
-  const prevAbr = txt("thisWeekEurPrev");
-  lbl(".mcC-abr-prev", prevAbr && prevAbr !== "—" ? "Vorw. " + prevAbr : "");
-  lbl(".mcC-mon-l", (txt("thisMonthLabel") || "Monat").replace(/\s*\(EUR\)\s*/, ""));
+  put(".mcC-abr-prev", "thisWeekEurPrev");
+  lbl(".mcC-mon-l", strip(txt("thisMonthLabel")) || "Monat");
   put(".mcC-mon", "thisMonthEur");
-  const prevMon = txt("thisMonthEurPrev");
-  const prevMonL = (txt("thisMonthEurPrevLabel") || "Vormonat").replace(/\s*\(EUR\)\s*/, "");
-  lbl(".mcC-mon-prev", prevMon && prevMon !== "—" ? prevMonL + " " + prevMon : "");
+  lbl(".mcC-mon-prev-l", strip(txt("thisMonthEurPrevLabel")) || "Vormonat");
+  put(".mcC-mon-prev", "thisMonthEurPrev");
 
-  lbl(".mcD-year-prev-l", (txt("thisYearEurPrevLabel") || "Vergleich"));
+  lbl(".mcD-year-prev-l", strip(txt("thisYearEurPrevLabel")) || "Vergleich");
   put(".mcD-year", "thisYearEur");
   put(".mcD-year-prev", "thisYearEurPrev");
 }
