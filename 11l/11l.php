@@ -3,6 +3,12 @@
 // Google-Apps-Script-Web-App weiter und gibt deren Antwort unverändert zurück.
 // Nur GET, nur ein optionaler ?action=-Parameter aus einer festen Whitelist.
 
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+    http_response_code(405);
+    echo '{"error":"method"}';
+    exit;
+}
+
 require __DIR__ . '/config.php';
 
 header('Content-Type: application/json; charset=utf-8');
