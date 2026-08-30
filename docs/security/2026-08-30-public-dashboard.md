@@ -73,7 +73,9 @@ pro IP in 10 Min → HTTP 429). `password_verify` ist zeitkonstant, HMAC-Verglei
 über `hash_equals`.
 
 **`guard.php`:** reine Funktionsdefinitionen, von `11l.php` und `auth.php` per
-`require` eingebunden; direkter HTTP-Abruf zusätzlich per `.htaccess` gesperrt.
+`require_once` eingebunden; prüft beim Laden, dass `SESSION_SECRET` gesetzt und
+>= 32 Zeichen ist (sonst HTTP 500, kein fälschbares Cookie); direkter HTTP-Abruf
+zusätzlich per `.htaccess` gesperrt.
 
 **CSRF auf `triggerCollector`:** doppelt abgesichert — `SameSite=Lax` (Cookie geht
 nicht an fremde `<img>`/`fetch`-Aufrufe) plus der bestehende `Sec-Fetch-Site`-Guard.

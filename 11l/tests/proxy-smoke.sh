@@ -6,16 +6,18 @@
 # Ohne Passwort werden nur die unauthentifizierten Prüfungen ausgeführt.
 set -euo pipefail
 
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # .../11l
+ROOT="$(dirname "$DIR")"                                  # Repo-Wurzel (Server-Root-Analog)
 PORT=8787
-BASE="http://127.0.0.1:${PORT}"
+BASE="http://127.0.0.1:${PORT}/11l"                       # die App wohnt unter /11l/ (Cookie-Path)
 PW="${1:-${ELEVEN_PW:-}}"
 JAR="$(mktemp)"
 fail=0
 
-php -S "127.0.0.1:${PORT}" -t "$DIR" >/dev/null 2>&1 &
+rm -rf "$DIR/.rl"                                         # Rate-Limit-Zähler vor dem Lauf leeren
+php -S "127.0.0.1:${PORT}" -t "$ROOT" >/dev/null 2>&1 &
 SRV=$!
-trap 'kill $SRV 2>/dev/null || true; rm -f "$JAR"' EXIT
+trap 'kill $SRV 2>/dev/null || true; rm -f "$JAR"; rm -rf "$DIR/.rl"' EXIT
 sleep 1
 
 echo "1) ohne Cookie -> 11l.php gibt HTTP 401 {\"error\":\"auth\"}"
@@ -53,7 +55,7 @@ if [ -n "$PW" ]; then
   [ "$out" = "400" ] || { echo "  FAIL: Status $out"; fail=1; }
 
   echo "8) Brücken-Token taucht in der Antwort NICHT auf"
-  tok=$(php -r 'require "'"$DIR"'/config.php"; echo BRIDGE_TOKEN;')
+  tok=$(php -r 'require "'"$DIR"'/config.php"; echo defined("BRIDGE_TOKEN") ? BRIDGE_TOKEN : "";' 2>/dev/null || echo "")
   if [ -n "$tok" ] && grep -qF "$tok" /tmp/11l_main.json; then
     echo "  FAIL: Token in Antwort"; fail=1
   fi
