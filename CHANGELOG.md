@@ -7,6 +7,25 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-08-30 (abends) — Mobile-Überarbeitung + Cookie-Login
+
+- **Cookie-Session-Login statt HTTP Basic Auth.** iOS-Web-Apps im Vollbild
+  vergessen die Basic-Auth-Anmeldung bei jedem Start (Prompt bei jedem Öffnen)
+  und holen das Home-Screen-Icon ohne Anmeldung (Icon blieb leer). Neu: ein
+  `login`-Overlay in der Seite, `auth.php` prüft das Passwort (bcrypt-Hash in
+  `config.php`) und setzt ein signiertes Cookie (90 Tage, HttpOnly/Secure/
+  SameSite=Lax). `guard.php` schützt nur noch `11l.php` (Daten); `index.html`,
+  Icons und Manifest sind öffentlich. `.htaccess` reduziert auf HTTPS-Zwang +
+  HSTS + Datei-Sperren, kein `AuthUserFile`/`.htpasswd` mehr. Details:
+  `docs/security/2026-08-30-public-dashboard.md` (Nachtrag).
+- **iPhone-Layout neu geschrieben.** Kopfzeile auf dem Handy = eine kompakte
+  Zeile (abgelesen · Startwert · letzter Datenpunkt · USD/EUR-Kurs); Logo,
+  Titel und Sparklines ausgeblendet (löst das nicht schließbare ⓘ-Popover).
+  6 Wertekacheln als 2×3-Raster, Hauptzahl groß, Infos klein. Verlauf: auf dem
+  Handy das vorhandene Balkendiagramm groß, Liniendiagramm nur für Tag/Jahr/
+  Gesamt (kompakt). Neuer Querformat-Block: Charts nutzen im Landscape mehr
+  Höhe. `manifest.webmanifest` `orientation` → `any`.
+
 ## 2026-08-30
 
 - **iPhone-Zugriff über gehostete PWA statt nativer App.** Die nie gebaute

@@ -15,7 +15,7 @@ Widget) bereit.
 | `apps-script/` | Google Apps Script Web App — liefert die Sheet-Daten als JSON |
 | `html-dashboard/` | Lokale, eigenständige HTML-Datei (kein Build) für den Browser |
 | `ios-app/` | **Nicht weiterverfolgt (30.08.2026).** Ersetzt durch die gehostete PWA (`11l/`) — siehe `docs/superpowers/specs/2026-08-30-iphone-pwa-dashboard-design.md` |
-| `11l/` | Gehostetes, passwortgeschütztes Dashboard als iPhone-PWA (`www.thorsten-schmidt.de/11l/`), Proxy hält den Brücken-Token serverseitig |
+| `11l/` | Gehostetes Dashboard als iPhone-PWA (`www.thorsten-schmidt.de/11l/`). Proxy `11l.php` hält den Brücken-Token serverseitig; Cookie-Login (`auth.php`/`guard.php`, 90 Tage) statt Basic Auth; eigenes iPhone-Layout |
 | `.github/workflows/collect.yml` | Der Cron-Job, der den Collector alle 10 Min startet |
 
 Alles ist geschrieben, geprüft (Syntax) und bereit. **Was jetzt noch fehlt, sind ausschließlich

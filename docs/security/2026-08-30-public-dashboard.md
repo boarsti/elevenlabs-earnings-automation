@@ -33,3 +33,42 @@ dasselbe akzeptierte Restrisiko, das schon für den Token dokumentiert war
 
 Web-Push/Service-Worker/Badge, echtes Face-ID-Login (Passkey). Face-ID-Schutz
 läuft über iOS-Bordmittel („Face ID anfordern" auf dem App-Icon).
+
+---
+
+## Nachtrag 30.08.2026 (abends) — Basic Auth → Cookie-Session-Login
+
+**Anlass:** iOS-Web-Apps im Vollbildmodus vergessen die Basic-Auth-Anmeldung bei
+jedem Kaltstart → Passwort-Prompt bei jedem App-Start. Außerdem holt iOS das
+Home-Screen-Icon in einem Kontext ohne die Basic-Auth-Anmeldung → Icon blieb leer.
+
+**Neu:**
+
+| vorher | nachher |
+|---|---|
+| HTTP Basic Auth über den ganzen Ordner (`Require valid-user` + `.htpasswd`) | kein Apache-Auth mehr; `.htaccess` erzwingt nur HTTPS + HSTS + sperrt sensible Dateien |
+| jede Datei hinter dem Passwort | `index.html`, Icons, `manifest.webmanifest` öffentlich lesbar (kein Geheimnis darin); nur `11l.php` (Daten) ist geschützt |
+| Prompt bei jedem Start | `login`-Overlay in der Seite → `auth.php` prüft Passwort (`password_verify` gegen bcrypt-Hash in `config.php`) → signiertes Cookie **90 Tage** |
+
+**Session-Cookie `11l_session`:** Wert `<ablauf>.<hmac_sha256(ablauf, SESSION_SECRET)>`,
+stateless, nicht fälschbar ohne `SESSION_SECRET` (32 Zufalls-Byte in `config.php`,
+nicht im Git). Flags: `HttpOnly` (kein JS-Zugriff → XSS-fest), `Secure` (nur HTTPS),
+`SameSite=Lax` (fremde Seiten können den Datenendpunkt nicht mit dem Cookie
+aufrufen), `Path=/11l/`.
+
+**`auth.php`:** nur POST; datei-basierte Brute-Force-Bremse (max. 10 Fehlversuche
+pro IP in 10 Min → HTTP 429). `password_verify` ist zeitkonstant, HMAC-Vergleich
+über `hash_equals`.
+
+**`guard.php`:** reine Funktionsdefinitionen, von `11l.php` und `auth.php` per
+`require` eingebunden; direkter HTTP-Abruf zusätzlich per `.htaccess` gesperrt.
+
+**CSRF auf `triggerCollector`:** doppelt abgesichert — `SameSite=Lax` (Cookie geht
+nicht an fremde `<img>`/`fetch`-Aufrufe) plus der bestehende `Sec-Fetch-Site`-Guard.
+
+**Worst Case bei Passwort- oder Cookie-Leak:** unverändert — Fremdeinsicht in die
+Zahlen + Collector auslösbar (verschwendete Actions-Minuten). Session global
+widerrufbar durch Neusetzen von `SESSION_SECRET` in `config.php`.
+
+**Weiterhin bewusst nicht umgesetzt:** Passkey/WebAuthn, mehrere Nutzer,
+serverseitige Einzel-Session-Verwaltung.
