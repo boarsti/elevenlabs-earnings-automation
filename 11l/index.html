@@ -251,7 +251,12 @@
   #cardSinceYesterday { order: 1; }
   #cardAvg { order: 2; }
   #cardWeek { order: 3; grid-column: 1 / -1 !important; }
-  #cardsB { grid-template-columns: 1fr 1fr 1fr !important; gap: 0.3rem !important; }
+  /* K4/K5 nebeneinander, K6 (Jahr) volle Breite darunter */
+  #cardsB { grid-template-columns: 1fr 1fr !important; gap: 0.35rem !important; }
+  #cardYear { grid-column: 1 / -1 !important; }
+  #cardsB .card > div { column-gap: 0.5rem !important; }
+  #cardsB .card > div > p { min-width: 0 !important; }
+  #cardsB .card > div:first-child > p { font-size: 0.55rem !important; line-height: 1.15 !important; }
 
   section.grid .card { padding: 0.45rem 0.55rem !important; }
   section.grid .card > p:first-child { font-size: 0.6rem !important; margin-bottom: 0.05rem !important; }
