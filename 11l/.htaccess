@@ -1,27 +1,22 @@
-# HTTPS erzwingen (Basic Auth nur über TLS sinnvoll)
+# Nur HTTPS (das Session-Cookie wird nur über HTTPS gesetzt/gesendet).
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteCond %{HTTPS} off
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,QSA]
 </IfModule>
 
-# HSTS: jeder weitere Aufruf geht direkt über HTTPS (der allererste http-Aufruf
-# wird noch umgeleitet, siehe DEPLOY.md).
+# HSTS: jeder weitere Aufruf geht direkt über HTTPS.
 <IfModule mod_headers.c>
   Header always set Strict-Transport-Security "max-age=31536000"
 </IfModule>
 
-# Kein Verzeichnis-Listing
+# Kein Verzeichnis-Listing. Falls der Ordner nach dem Upload einen Fehler 500
+# zeigt, erlaubt dein Hoster diese Zeile nicht -> einfach löschen (index.html
+# verhindert das Listing ohnehin).
 Options -Indexes
 
-# Passwortschutz für den ganzen Ordner
-AuthType Basic
-AuthName "11l"
-# WICHTIG: absoluter Serverpfad — beim Deployment eintragen (siehe DEPLOY.md).
-AuthUserFile /ABSOLUTER/PFAD/ZU/11l/.htpasswd
-Require valid-user
-
-# Sensible Dateien nicht ausliefern
-<FilesMatch "^(config\.php|\.htpasswd|config\.example\.php)$">
+# Sensible Dateien nie als Text ausliefern (die .php werden von PHP ausgeführt,
+# die Regel ist zusätzliche Absicherung; PHP-require() bleibt unberührt).
+<FilesMatch "^(config\.php|config\.example\.php|guard\.php|\.htpasswd|\.htaccess)$">
   Require all denied
 </FilesMatch>

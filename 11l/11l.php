@@ -10,9 +10,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
 }
 
 require __DIR__ . '/config.php';
+require __DIR__ . '/guard.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
+
+// Gültiges Session-Cookie nötig (401 -> die Seite zeigt das Login-Overlay).
+session_require();
 
 $allowedActions = ['', 'voiceEarnings', 'triggerCollector'];
 $action = isset($_GET['action']) ? (string) $_GET['action'] : '';
@@ -23,8 +27,8 @@ if (!in_array($action, $allowedActions, true)) {
     exit;
 }
 
-// triggerCollector ist zustandsändernd: nur von der eigenen Seite aus zulassen.
-// Basic-Auth-Credentials werden vom Browser auch an fremde <img>/<script>-GETs angehängt.
+// triggerCollector ist zustandsändernd: zusätzlich zu SameSite=Lax (das fremde
+// <img>/<script>-GETs ohnehin ohne Cookie lässt) noch per Sec-Fetch-Site absichern.
 if ($action === 'triggerCollector') {
     $sfs = $_SERVER['HTTP_SEC_FETCH_SITE'] ?? '';
     if ($sfs !== '' && $sfs !== 'same-origin' && $sfs !== 'none') {
