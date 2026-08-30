@@ -306,8 +306,8 @@ In `11l/index.html` den Konfig-Block (nach `cp` bei ~Zeile 217-220) ändern:
 
 von
 ```javascript
-    const BRIDGE_URL = "https://script.google.com/macros/s/AKfycby6z5GC1Uzgbr-Qr5UzlrE329HADwX-rR5qrvi8F8t8vNwmoXpINThjA0YzzkxHL0xz/exec";
-    const BRIDGE_TOKEN = "1088d19ba9d9fb5910f0e9b2ee07fea7";
+    const BRIDGE_URL = "https://script.google.com/macros/s/<deployment-id>/exec";  // echte Werte: html-dashboard/index.html:218-219
+    const BRIDGE_TOKEN = "<token>";                                                // nicht ins Repo kopieren
 ```
 zu
 ```javascript

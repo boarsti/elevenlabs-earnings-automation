@@ -18,8 +18,12 @@
 ## Abnahme (nach dem Upload, im Browser / per curl)
 
 - [ ] `https://www.thorsten-schmidt.de/11l/` → Passwortabfrage erscheint
+- [ ] `curl -i https://www.thorsten-schmidt.de/11l/11l.php` (OHNE -u) → **HTTP 401** (beweist, dass der Schutz greift)
 - [ ] falscher Login → bleibt gesperrt (401)
-- [ ] `http://www.thorsten-schmidt.de/11l/` → leitet auf `https://` um
+- [ ] `http://www.thorsten-schmidt.de/11l/` → Basic-Auth-Prompt erscheint SCHON hier,
+      erst danach die Umleitung auf `https://` (Apache prüft Auth vor mod_rewrite),
+      d.h. der allererste `http://`-Aufruf fragt noch ab; die neue HSTS-Header-Zeile
+      schützt jeden weiteren Aufruf
 - [ ] mit Login → Dashboard lädt, alle 6 Karten + Charts mit echten Zahlen
 - [ ] `https://www.thorsten-schmidt.de/11l/config.php` → zeigt KEINEN Quelltext,
       kein Token (leer / 403)

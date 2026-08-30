@@ -2,8 +2,17 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteCond %{HTTPS} off
-  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,QSA]
 </IfModule>
+
+# HSTS: jeder weitere Aufruf geht direkt über HTTPS (der allererste http-Aufruf
+# wird noch umgeleitet, siehe DEPLOY.md).
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000"
+</IfModule>
+
+# Kein Verzeichnis-Listing
+Options -Indexes
 
 # Passwortschutz für den ganzen Ordner
 AuthType Basic

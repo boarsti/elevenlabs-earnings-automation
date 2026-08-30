@@ -23,6 +23,17 @@ if (!in_array($action, $allowedActions, true)) {
     exit;
 }
 
+// triggerCollector ist zustandsändernd: nur von der eigenen Seite aus zulassen.
+// Basic-Auth-Credentials werden vom Browser auch an fremde <img>/<script>-GETs angehängt.
+if ($action === 'triggerCollector') {
+    $sfs = $_SERVER['HTTP_SEC_FETCH_SITE'] ?? '';
+    if ($sfs !== '' && $sfs !== 'same-origin' && $sfs !== 'none') {
+        http_response_code(403);
+        echo '{"error":"cross-site"}';
+        exit;
+    }
+}
+
 $url = BRIDGE_URL . '?token=' . rawurlencode(BRIDGE_TOKEN);
 if ($action !== '') {
     $url .= '&action=' . rawurlencode($action);
