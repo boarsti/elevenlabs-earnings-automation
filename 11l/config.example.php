@@ -22,3 +22,6 @@ define('SESSION_SECRET', 'HIER_32_ZUFALLS_BYTES_HEX');
 define('VAPID_SUBJECT', 'mailto:DEINE@mail.de');
 define('VAPID_PUBLIC', 'HIER_DER_PUBLIC_KEY_BASE64URL');
 define('VAPID_PRIVATE_PEM', "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n");
+
+// Zum manuellen Auslösen von push-cron.php per URL (?key=...). openssl rand -hex 18
+define('CRON_KEY', 'HIER_ZUFALLSKEY');
