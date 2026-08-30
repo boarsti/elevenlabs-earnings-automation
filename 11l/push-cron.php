@@ -52,8 +52,8 @@ $body = curl_exec($ch);
 curl_close($ch);
 if ($body !== false) {
     $d = json_decode($body, true);
-    if (isset($d['thisWeekUsdNet']) && is_numeric($d['thisWeekUsdNet'])) {
-        $curVal = (int) round($d['thisWeekUsdNet']);
+    if (isset($d['thisWeekUsdNet'], $d['fxRateUsdEur']) && is_numeric($d['thisWeekUsdNet']) && is_numeric($d['fxRateUsdEur'])) {
+        $curVal = (int) round($d['thisWeekUsdNet'] * $d['fxRateUsdEur']);   // EUR-Schaetzung "bis jetzt ca."
     }
 }
 

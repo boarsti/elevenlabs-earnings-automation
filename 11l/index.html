@@ -4143,8 +4143,9 @@ function pushB64ToU8(b) {
 }
 function updateBadge() {
   try {
-    if (window.latestData && "setAppBadge" in navigator) {
-      navigator.setAppBadge(Math.round(window.latestData.thisWeekUsdNet || 0)).catch(() => {});
+    const d = window.latestData;
+    if (d && "setAppBadge" in navigator && d.fxRateUsdEur) {
+      navigator.setAppBadge(Math.round((d.thisWeekUsdNet || 0) * d.fxRateUsdEur)).catch(() => {});
     }
   } catch (e) {}
 }

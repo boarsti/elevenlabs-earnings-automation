@@ -11,8 +11,12 @@ async function currentWeek() {
     const r = await fetch('11l.php', { credentials: 'include', cache: 'no-store' });
     if (!r.ok) return null;
     const d = await r.json();
-    if (d && typeof d.thisWeekUsdNet === 'number') {
-      return { wk: d.thisWeekUsdNet, avg: typeof d.avgDailyUsd === 'number' ? d.avgDailyUsd : null };
+    const fx = typeof d.fxRateUsdEur === 'number' ? d.fxRateUsdEur : null;
+    if (d && typeof d.thisWeekUsdNet === 'number' && fx) {
+      return {
+        wk: d.thisWeekUsdNet * fx,
+        avg: typeof d.avgDailyUsd === 'number' ? d.avgDailyUsd * fx : null,
+      };
     }
   } catch (e) { /* offline / kein Login */ }
   return null;
@@ -24,7 +28,7 @@ self.addEventListener('push', (event) => {
     let body = 'Neue Zahlen verfügbar';
     if (c) {
       const n = Math.round(c.wk);
-      body = 'Diese KW: ' + n + ' $' + (c.avg !== null ? '  ·  Ø/Tag ' + Math.round(c.avg) + ' $' : '');
+      body = 'Diese KW: ' + n + ' €' + (c.avg !== null ? '  ·  Ø/Tag ' + Math.round(c.avg) + ' €' : '');
       if ('setAppBadge' in self.navigator) {
         try { await self.navigator.setAppBadge(n); } catch (e) {}
       }

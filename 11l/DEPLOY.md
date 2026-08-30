@@ -63,11 +63,11 @@ bleiben gültig — um alle Geräte abzumelden, zusätzlich `SESSION_SECRET` neu
 2. Auf dem iPhone die App vom Home-Bildschirm öffnen → Button **„🔔 Wochenwert
    aufs App-Icon"** antippen → „Erlauben".
 3. Test: `php .../11l/push-cron.php` von Hand in einer STRATO-SSH-Konsole
-   ausführen → Ausgabe `Wert 172, gesendet: 1, entfernt: 0` → auf dem iPhone kommt eine
-   Mitteilung „Diese KW: … $" und die rote Zahl erscheint am Icon.
+   ausführen → Ausgabe `Wert 155, gesendet: 1, entfernt: 0` (Wochenwert in EUR) → auf dem iPhone kommt eine
+   Mitteilung „Diese KW: … €" und die rote Zahl erscheint am Icon.
 
 - Der Badge aktualisiert sich außerdem **jedes Mal beim Öffnen der App** sofort
-  auf den aktuellen Wochenwert (kein Push nötig).
+  auf den aktuellen Wochenwert in EUR (kein Push nötig).
 - iOS verlangt pro Push **eine sichtbare Mitteilung** — deshalb sendet der Cron
   nur bei geänderter Zahl (+ 6-h-Heartbeat), nicht bei jedem Lauf.
 - Push-Abos liegen in `11l/.subs/` (automatisch angelegt, per `.htaccess` gesperrt).
