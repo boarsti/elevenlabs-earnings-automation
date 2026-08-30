@@ -4143,7 +4143,8 @@ function pushB64ToU8(b) {
 }
 function updateBadge() {
   try {
-    const d = window.latestData;
+    // latestData ist eine top-level let-Variable des Haupt-Scripts (nicht window.*)
+    const d = (typeof latestData !== "undefined") ? latestData : null;
     if (d && "setAppBadge" in navigator && d.fxRateUsdEur) {
       navigator.setAppBadge(Math.round((d.thisWeekUsdNet || 0) * d.fxRateUsdEur)).catch(() => {});
     }
