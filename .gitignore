@@ -15,3 +15,7 @@ DerivedData/
 # (Sicherheits-Audit 19.08.2026)
 1st prompt.rtf
 ChatGPT-*.txt
+
+# iPhone-PWA (11l/) - echte Secrets, nur auf dem Server
+11l/config.php
+11l/.htpasswd

@@ -1,0 +1,45 @@
+<?php
+// Mini-Proxy: hält den Brücken-Token serverseitig, reicht die Anfrage an die
+// Google-Apps-Script-Web-App weiter und gibt deren Antwort unverändert zurück.
+// Nur GET, nur ein optionaler ?action=-Parameter aus einer festen Whitelist.
+
+require __DIR__ . '/config.php';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+$allowedActions = ['', 'voiceEarnings', 'triggerCollector'];
+$action = isset($_GET['action']) ? (string) $_GET['action'] : '';
+
+if (!in_array($action, $allowedActions, true)) {
+    http_response_code(400);
+    echo '{"error":"bad action"}';
+    exit;
+}
+
+$url = BRIDGE_URL . '?token=' . rawurlencode(BRIDGE_TOKEN);
+if ($action !== '') {
+    $url .= '&action=' . rawurlencode($action);
+}
+
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_FOLLOWLOCATION => true,   // Apps Script leitet auf googleusercontent.com um
+    CURLOPT_MAXREDIRS      => 5,
+    CURLOPT_CONNECTTIMEOUT => 10,
+    CURLOPT_TIMEOUT        => 15,
+]);
+$body   = curl_exec($ch);
+$status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+$errno  = curl_errno($ch);
+curl_close($ch);
+
+if ($errno !== 0 || $body === false || $status === 0) {
+    http_response_code(502);
+    echo '{"error":"upstream"}';
+    exit;
+}
+
+http_response_code($status ?: 200);
+echo $body;
