@@ -203,6 +203,55 @@
   #staleOverlay .stale-label { color: var(--text); font-weight: 600; font-size: 1rem; }
   #staleOverlay .stale-sublabel { color: var(--muted); font-size: 0.8rem; margin-top: -8px; }
 </style>
+
+<style>
+/* iPhone-Layout (<=640px) - greift nur auf schmalen Viewports, die Desktop-Cascade
+   bleibt vollstaendig unberuehrt (alles innerhalb der Media Query). Task 4. */
+@media (max-width: 640px) {
+  /* Kopfzeile: eine Spalte statt "1fr auto 1fr". Kinder volle Breite und
+     linksbuendig; die natuerliche DOM-Reihenfolge ergibt
+     Werte -> Logo/Titel -> Sparklines. */
+  header { grid-template-columns: 1fr !important; }
+  header > div {
+    justify-self: stretch !important;
+    align-items: flex-start !important;
+    text-align: left !important;
+  }
+
+  /* History-Chart-Zeile (Linienchart + optionaler Tagesbalken): stapeln statt
+     nebeneinander, feste Zeilenhoehe aufheben. */
+  section > .flex.gap-4 {
+    flex-direction: column !important;
+    height: auto !important;
+  }
+  section > .flex.gap-4 > div {
+    width: 100% !important;
+    height: 220px !important;
+  }
+  #dailyBarWrap { width: 100% !important; }
+  #historyChart, #dailyBarChart { max-height: 220px; }
+
+  /* Nutzungsdaten-Tab: Linienchart und Rangliste untereinander. */
+  #voicesView > .flex.gap-4 { flex-direction: column !important; }
+  #voiceChartWrap { width: 100% !important; height: 220px !important; }
+  #voiceTableCol { width: 100% !important; }
+  #voiceLineChart { max-height: 220px; }
+
+  /* Registerlaschen: horizontal wischbar statt umbrechen. */
+  .tab-strip {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tab-strip-btn { flex: 0 0 auto !important; }
+
+  /* Grosse Kennzahlen kleiner, damit Werte wie "1.363,55 €" nicht umbrechen. */
+  .text-3xl { font-size: 1.6rem !important; }
+
+  /* Insights-Popover nahezu volle Viewport-Breite. */
+  #insightsPopover { max-width: 92vw !important; right: 0 !important; }
+}
+</style>
 </head>
 <body class="min-h-screen p-4">
 
