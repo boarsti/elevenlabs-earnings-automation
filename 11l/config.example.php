@@ -8,10 +8,10 @@ define('BRIDGE_URL', 'https://script.google.com/macros/s/DEIN_DEPLOYMENT/exec');
 // Der ACCESS_TOKEN aus den Apps-Script-Skripteigenschaften.
 define('BRIDGE_TOKEN', 'HIER_DAS_ECHTE_TOKEN');
 
-// Login: bcrypt-Hash des Passworts.
-//   Erzeugen:  htpasswd -nbB x 'DEIN_PASSWORT' | sed 's/^x://'
-//   oder:      php -r "echo password_hash('DEIN_PASSWORT', PASSWORD_BCRYPT).PHP_EOL;"
-define('AUTH_PASSWORD_HASH', '$2y$05$HIER_DER_BCRYPT_HASH');
+// Login: bcrypt-Hash des Passworts, Kostenfaktor 12.
+//   Erzeugen:  htpasswd -nbBC 12 x 'DEIN_PASSWORT' | sed 's/^x://'
+//   oder:      php -r "echo password_hash('DEIN_PASSWORT', PASSWORD_BCRYPT, ['cost'=>12]).PHP_EOL;"
+define('AUTH_PASSWORD_HASH', '$2y$12$HIER_DER_BCRYPT_HASH');
 
 // Zufälliges Geheimnis zum Signieren des Session-Cookies (>= 32 Byte hex).
 //   Erzeugen:  openssl rand -hex 32

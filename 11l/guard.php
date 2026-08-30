@@ -3,6 +3,15 @@
 // Eingebunden von 11l.php (Datenendpunkt) und auth.php (Anmeldung).
 // Braucht SESSION_SECRET aus config.php — der Aufrufer bindet config.php zuerst ein.
 
+// Ohne gültiges Geheimnis KEIN Weiterlaufen: sonst würde PHP 7.x den Barewort
+// SESSION_SECRET als öffentlich bekannten String verwenden (Cookie fälschbar).
+if (!defined('SESSION_SECRET') || strlen(SESSION_SECRET) < 32) {
+    http_response_code(500);
+    header('Content-Type: application/json; charset=utf-8');
+    echo '{"error":"config"}';
+    exit;
+}
+
 const SESSION_COOKIE = '11l_session';
 const SESSION_TTL    = 90 * 24 * 60 * 60; // 90 Tage
 

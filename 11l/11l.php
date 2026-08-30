@@ -9,8 +9,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
     exit;
 }
 
-require __DIR__ . '/config.php';
-require __DIR__ . '/guard.php';
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/guard.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');

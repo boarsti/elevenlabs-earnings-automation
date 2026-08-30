@@ -9,8 +9,20 @@
 | vorher | nachher |
 |---|---|
 | Dashboard nur lokal auf dem Mac (`file://` / `localhost`) | über eine öffentliche HTTPS-URL erreichbar |
-| Brücken-Token im lokalen HTML | Token nur noch serverseitig in `11l/config.php` (nicht im Git, nicht im ausgelieferten HTML) |
+| Brücken-Token im ausgelieferten `11l/`-HTML | im `11l/`-Deliverable nur noch serverseitig in `11l/config.php` (gitignored) |
 | kein Zugriffsschutz nötig | HTTP Basic Auth über den ganzen Ordner, HTTPS erzwungen |
+
+> ⚠️ **Offen (nicht durch dieses Feature behoben):** Dasselbe `ACCESS_TOKEN` steht
+> weiterhin im Klartext in drei **committeten, öffentlichen** Repo-Dateien
+> (`apps-script/Code.gs`, `html-dashboard/index.html`, `ios-app/.../Config.swift`)
+> und die Apps-Script-Web-App ist „für jeden" freigegeben. Damit ist der
+> Datenendpunkt der Brücke aktuell **ohne** den `/11l/`-Login erreichbar
+> (`curl ".../exec?token=…"`). Der `11l.php`-Proxy + das Login schützen nur die
+> `/11l/`-Oberfläche, nicht die Brücke selbst.
+> **Erforderlich:** `ACCESS_TOKEN` in den Apps-Script-Skripteigenschaften
+> rotieren, neuen Wert **nur** in `11l/config.php`, die drei Altdateien auf
+> `PropertiesService` bzw. Platzhalter umstellen. Danach ist das alte Token wertlos
+> (History-Purge optional).
 
 ## Neue Angriffsflächen & Absicherung
 

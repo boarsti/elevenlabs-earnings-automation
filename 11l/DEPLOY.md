@@ -19,13 +19,20 @@ HTTPS und sperrt sensible Dateien.
 
 Beim ersten Öffnen erscheint ein Passwortfeld. Passwort eingeben → ein signiertes
 Cookie gilt **90 Tage**. Danach: Icon antippen → sofort da, kein erneutes Login.
-Passwort: dein gewähltes (`boarsti`-Passwort von vorher).
+
+Passwort ändern: neuen bcrypt-Hash in `config.php` bei `AUTH_PASSWORD_HASH`
+eintragen (`htpasswd -nbBC 12 x 'NEU' | sed 's/^x://'`). Bestehende Sessions
+bleiben gültig — um alle Geräte abzumelden, zusätzlich `SESSION_SECRET` neu setzen
+(`openssl rand -hex 32`).
 
 ## Abnahme (nach dem Upload)
 
 - [ ] `https://www.thorsten-schmidt.de/11l/` → **Login-Overlay** (Passwortfeld) erscheint
 - [ ] `curl -i https://www.thorsten-schmidt.de/11l/11l.php` → **HTTP 401**, Body `{"error":"auth"}`
 - [ ] falsches Passwort → „Falsches Passwort."; nach 10 Fehlversuchen 10 Min gesperrt
+- [ ] Login gibt sofort `{"error":"rl_unavailable"}` (429)? Dann kann PHP im
+      `11l/`-Ordner nichts anlegen → im Hosting-Panel Schreibrechte für `11l/`
+      setzen (der Ordner `11l/.rl/` wird dann automatisch erstellt)
 - [ ] richtiges Passwort → Dashboard lädt, alle 6 Kacheln + Charts mit echten Zahlen
 - [ ] App/Tab schließen, `https://…/11l/` erneut öffnen → **kein** erneutes Login
 - [ ] `http://www.thorsten-schmidt.de/11l/` → leitet auf `https://` um

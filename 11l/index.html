@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>11l</title>
-<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
+<link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F6FA" />
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0f2b" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -290,7 +290,7 @@
   #insightsPopover { max-width: 92vw !important; }
 }
 
-@media (max-width: 900px) and (orientation: landscape) {
+@media (max-width: 900px) and (orientation: landscape) and (pointer: coarse) {
   section.grid { grid-template-columns: 1fr 1fr 1fr !important; }
   .flex.gap-4 > div { height: 70vh !important; }
   #dailyBarWrap:not(.hidden) { height: 70vh !important; }

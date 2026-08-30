@@ -3,6 +3,9 @@
   RewriteEngine On
   RewriteCond %{HTTPS} off
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,QSA]
+
+  # Interner Rate-Limit-Ordner nie über HTTP erreichbar.
+  RewriteRule (^|/)\.rl(/|$) - [F,L]
 </IfModule>
 
 # HSTS: jeder weitere Aufruf geht direkt über HTTPS.
@@ -17,6 +20,6 @@ Options -Indexes
 
 # Sensible Dateien nie als Text ausliefern (die .php werden von PHP ausgeführt,
 # die Regel ist zusätzliche Absicherung; PHP-require() bleibt unberührt).
-<FilesMatch "^(config\.php|config\.example\.php|guard\.php|\.htpasswd|\.htaccess)$">
+<FilesMatch "^(config\.php|config\.example\.php|guard\.php|\.htpasswd|\.htaccess)$|\.md$">
   Require all denied
 </FilesMatch>
