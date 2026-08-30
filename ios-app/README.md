@@ -1,5 +1,10 @@
 # iOS App — Setup
 
+> **Hinweis (30.08.2026): Dieser Ordner wird nicht weiterverfolgt.**
+> Der iPhone-Zugriff läuft jetzt über die gehostete PWA in `../11l/`
+> (siehe `../docs/superpowers/specs/2026-08-30-iphone-pwa-dashboard-design.md`).
+> Der Swift-Code bleibt nur als Referenz liegen.
+
 Hier liegt der komplette Swift-Quellcode für App + Home-Screen-Widget. Eine .xcodeproj-Datei
 lege ich bewusst **nicht** von Hand an (dieses Format ist fehleranfällig ohne Xcode selbst) —
 das folgende Setup dauert ca. 10 Minuten und muss einmalig von dir in Xcode gemacht werden

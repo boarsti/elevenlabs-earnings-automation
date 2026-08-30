@@ -7,6 +7,19 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-08-30
+
+- **iPhone-Zugriff über gehostete PWA statt nativer App.** Die nie gebaute
+  SwiftUI-App (`ios-app/`) wird nicht weiterverfolgt (Xcode 26 + 7-Tage-Signatur
+  zu aufwändig für den rein privaten Zweck). Stattdessen: das bestehende
+  Dashboard passwortgeschützt unter `www.thorsten-schmidt.de/11l/`, per „Zum
+  Home-Bildschirm" als App „11l" installierbar, Face-ID-Schutz über
+  iOS-Bordmittel. Neuer PHP-Proxy `11l.php` hält den Brücken-Token serverseitig
+  (nicht mehr im ausgelieferten HTML). Zusätzliches `@media (max-width:640px)`-
+  Layout fürs iPhone; Desktop-Ansicht unverändert. Design:
+  `docs/superpowers/specs/2026-08-30-iphone-pwa-dashboard-design.md`,
+  Sicherheit: `docs/security/2026-08-30-public-dashboard.md`.
+
 ## 2026-08-26
 
 - **Datenqualitäts-Korrektur: VoiceEarningsDaily vor dem 26.07.2026 nur Wochen- statt

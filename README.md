@@ -14,7 +14,8 @@ Widget) bereit.
 | `collector/` | Node.js/Playwright-Skript, läuft alle 10 Min via GitHub Actions, liest ElevenLabs, schreibt ins Sheet |
 | `apps-script/` | Google Apps Script Web App — liefert die Sheet-Daten als JSON |
 | `html-dashboard/` | Lokale, eigenständige HTML-Datei (kein Build) für den Browser |
-| `ios-app/` | SwiftUI-App + Home-Screen-Widget für dein iPhone |
+| `ios-app/` | **Nicht weiterverfolgt (30.08.2026).** Ersetzt durch die gehostete PWA (`11l/`) — siehe `docs/superpowers/specs/2026-08-30-iphone-pwa-dashboard-design.md` |
+| `11l/` | Gehostetes, passwortgeschütztes Dashboard als iPhone-PWA (`www.thorsten-schmidt.de/11l/`), Proxy hält den Brücken-Token serverseitig |
 | `.github/workflows/collect.yml` | Der Cron-Job, der den Collector alle 10 Min startet |
 
 Alles ist geschrieben, geprüft (Syntax) und bereit. **Was jetzt noch fehlt, sind ausschließlich
@@ -29,8 +30,10 @@ Account) — die kann ich aus Sicherheits- und technischen Gründen nicht für d
    (Apps Script an dein Sheet binden, als Web App bereitstellen, Token setzen)
 3. **HTML-Dashboard konfigurieren**: in `html-dashboard/index.html` die Bridge-URL + Token
    eintragen (oben im `<script>`-Block), dann `./html-dashboard/start.sh` ausführen.
-4. **iOS-App bauen** → [`ios-app/README.md`](ios-app/README.md)
-   (Xcode-Projekt anlegen, Quelldateien einfügen, Bridge-URL eintragen, auf iPhone ausführen)
+4. **PWA hochladen** → [`11l/DEPLOY.md`](11l/DEPLOY.md)
+   (Ordner per FileZilla auf thorsten-schmidt.de, `config.php` + `.htpasswd`
+   ausfüllen, Abnahme-Checkliste durchgehen, dann auf dem iPhone „Zum
+   Home-Bildschirm")
 
 ## Reihenfolge
 
