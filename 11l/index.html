@@ -4174,6 +4174,9 @@ async function initPush() {
   if (!("serviceWorker" in navigator)) return;
   try {
     const reg = await navigator.serviceWorker.register("sw.js");
+    // Bei jedem App-Start pruefen, ob eine neuere sw.js vorliegt (iOS zieht sie
+    // sonst traege nach) - sie aktiviert sich per skipWaiting()/clients.claim().
+    reg.update().catch(() => {});
     if ("Notification" in window && Notification.permission === "granted") {
       await pushSubscribe(reg);
     }

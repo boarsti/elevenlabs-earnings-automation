@@ -7,6 +7,23 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-09-02 — Badge-Push abgehärtet (iOS stellte nicht mehr zu)
+
+- **`sw.js` v4: Mitteilung wird auf jeden Push garantiert angezeigt.** Bisher
+  holte der Service Worker erst `11l.php` (Fetch ganz ohne Timeout) und zeigte
+  *danach* die Mitteilung. Hing/scheiterte dieser Fetch im SW-Kontext, kam gar
+  keine Mitteilung — iOS wertet das als „stillen Push" und kappt nach wenigen
+  Malen die Push-Zustellung für die ganze PWA (Symptom: Badge blieb stundenlang
+  auf altem Wert, obwohl `push-cron.php` erfolgreich sendete). Neu: `11l.php`
+  nur noch mit 8-s-`AbortController`, die Mitteilung wartet höchstens 4 s auf
+  die Zahl (`Promise.race`) und wird dann in jedem Fall gezeigt — mit echter
+  Zahl, wenn rechtzeitig da, sonst generisch. `setAppBadge` nur best-effort.
+- **`index.html`: `reg.update()` bei jedem App-Start** — zieht eine neue `sw.js`
+  zeitnah nach, statt auf iOS' trägen 24-h-Check zu warten.
+- Sicherheit: unverändertes Bedrohungsmodell. Kein neuer Endpunkt/Token/externer
+  Aufruf; der SW-Fetch geht weiterhin nur same-origin an `11l.php` hinter dem
+  Session-Cookie, jetzt zusätzlich zeitlich begrenzt.
+
 ## 2026-08-30 (abends) — Mobile-Überarbeitung + Cookie-Login
 
 - **Cookie-Session-Login statt HTTP Basic Auth.** iOS-Web-Apps im Vollbild
