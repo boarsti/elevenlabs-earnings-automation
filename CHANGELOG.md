@@ -7,6 +7,20 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-09-02 (Nachtrag) — Cron-Aufruf: `php /pfad` statt URL
+
+- Der STRATO-Cron ist ein **Shell-Kommando**, keine URL: eine reingeschriebene
+  `https://…`-Zeile scheiterte mit `/bin/sh: … No such file or directory`, ein
+  `php /pfad/push-cron.php` lief zwar, aber in der CGI-SAPI → die alte
+  `$viaHttp`-Abfrage verlangte trotzdem `?key=` → `403 verboten`.
+- **`push-cron.php`:** `$viaHttp` ist jetzt nur noch dann wahr, wenn ein echter
+  externer Remote-Peer dranhängt (`REMOTE_ADDR` gesetzt, nicht localhost, nicht
+  der Server selbst). STRATOs `php /pfad`-Cron gilt damit wie ein CLI-Lauf als
+  vertrauenswürdig und braucht **keinen Key**. Ein Browser-/curl-Aufruf aus dem
+  Netz braucht ihn weiter.
+- Cron-Kommando im STRATO-Panel: `php <absoluter-pfad>/11l/push-cron.php`
+  (ohne `?key=`). Der `CRON_KEY` muss damit **nicht** in die Cron-Konfig.
+
 ## 2026-09-02 — Badge-Push abgehärtet (iOS stellte nicht mehr zu)
 
 - **`sw.js` v4: Mitteilung wird auf jeden Push garantiert angezeigt.** Bisher

@@ -46,6 +46,21 @@ Verdacht: `CRON_KEY` in `config.php` **und** in der Cron-URL neu setzen
   zeitlich begrenzt — Bedrohungsmodell unverändert.
 - `11l/index.html`: `reg.update()` bei jedem App-Start (schnelleres SW-Update).
 
+## Nachtrag — Key doch NICHT in der Cron-Konfig
+
+STRATOs Cron ist ein Shell-Kommando, keine URL. Endgültige Lösung:
+`php <pfad>/11l/push-cron.php` (ohne `?key=`). `push-cron.php` behandelt einen
+Aufruf ohne echten externen Remote-Peer (`REMOTE_ADDR` leer / localhost / ==
+`SERVER_ADDR`) wie einen CLI-Lauf → kein Key nötig. Nur ein HTTP-Aufruf aus dem
+Internet (Browser/curl) muss den `CRON_KEY` mitbringen.
+
+Damit liegt der `CRON_KEY` wieder **nur** in `11l/config.php` (gitignored) und
+geht **nicht** stündlich über die Leitung — die oben beschriebene
+Bedrohungsmodell-Änderung entfällt weitgehend. Restrisiko der neuen
+`$viaHttp`-Logik: Wer den Server dazu bringt, sich selbst aufzurufen (SSRF über
+ein anderes Skript auf demselben Host), könnte `push-cron.php` ohne Key auslösen
+— Schaden bleibt „eine Push-Mitteilung", kein solcher Vektor bekannt.
+
 ## Weiterhin bewusst nicht umgesetzt
 
 Verschlüsselte Push-Payload (AES-GCM) — der Push bleibt leer, der SW holt die Zahl

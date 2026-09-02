@@ -7,7 +7,18 @@
 
 require_once __DIR__ . '/config.php';
 
-$viaHttp = PHP_SAPI !== 'cli';
+// "Von aussen" = echter HTTP-Aufruf aus dem Internet (Browser/curl) -> muss den
+// CRON_KEY mitbringen. STRATO fuehrt den Cron als  php /pfad/push-cron.php  aus:
+// das laeuft in der CGI-SAPI (PHP_SAPI != 'cli'), ist aber KEIN Web-Request -
+// es fehlt der Remote-Peer bzw. er ist der Server selbst / localhost. Solche
+// Aufrufe gelten wie ein CLI-Lauf als vertrauenswuerdig (Schaden bei Missbrauch:
+// nur eine Push-Mitteilung ausloesen).
+$remote  = $_SERVER['REMOTE_ADDR'] ?? '';
+$viaHttp = PHP_SAPI !== 'cli'
+    && $remote !== ''
+    && $remote !== '127.0.0.1'
+    && $remote !== '::1'
+    && $remote !== ($_SERVER['SERVER_ADDR'] ?? '__nomatch__');
 if ($viaHttp) {
     header('Content-Type: text/plain; charset=utf-8');
     if (!defined('CRON_KEY') || !isset($_GET['key']) || !hash_equals(CRON_KEY, (string) $_GET['key'])) {
