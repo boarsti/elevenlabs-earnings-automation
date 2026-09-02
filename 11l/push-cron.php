@@ -68,6 +68,13 @@ if ($body !== false) {
     }
 }
 
+// Wert SOFORT ablegen (vor dem Versand), damit badge.php ihn hat, sobald der
+// Push beim iPhone ankommt - APNs kann quasi sofort zustellen.
+if ($curVal !== null) {
+    $state['value'] = $curVal;
+    @file_put_contents($stateFile, json_encode($state), LOCK_EX);
+}
+
 $changed   = $curVal !== null && $curVal !== $lastVal;
 $heartbeat = ($now - $lastPush) > 6 * 3600;
 if (!$force && !$changed && !$heartbeat) {

@@ -7,6 +7,23 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-09-02 (Nachtrag 7) — Badge-Push: eigener schneller Endpunkt `badge.php`
+
+- **Symptom:** Push kam auf dem iPhone an (Banner 22:13), aber „Neue Zahlen
+  verfügbar" statt „Diese KW: … €" → der Service Worker hat den Wert **nicht**
+  bekommen → `setAppBadge` lief nie → Badge blieb stundenlang stehen.
+- **Ursache:** `sw.js` holte die Zahl über `11l.php` → Google Apps Script
+  (Redirect-Kette/Kaltstart, 2–5 s+). iOS gibt dem SW-Push-Handler nur ein sehr
+  kurzes Netz-Zeitfenster → Timeout → generische Mitteilung, kein Badge.
+- **Fix:** neuer Mini-Endpunkt **`11l/badge.php`** – liest nur den zuletzt vom
+  Cron ermittelten Wochen-EUR-Wert aus `.subs/_state.json` (reiner Dateizugriff,
+  < 100 ms), hinter demselben Session-Cookie wie `11l.php`. `sw.js` v5 holt die
+  Zahl von dort. `push-cron.php` schreibt den Wert jetzt **vor** dem Versand in
+  `_state.json`.
+- Sicherheit: kein neues Secret, kein Apps-Script-/Extern-Aufruf, keine
+  Seiteneffekte; liefert nur eine Zahl, die ohnehin schon über `11l.php` hinter
+  demselben Login sichtbar ist. Bedrohungsmodell unverändert.
+
 ## 2026-09-02 (Nachtrag 6) — Feld2-Kopf: „Diese Woche" mittig, „bis jetzt ca." raus
 
 - Desktop: Überschrift „Diese Woche" jetzt **mittig über der Zahl** (statt

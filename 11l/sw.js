@@ -4,54 +4,50 @@
 // WICHTIG (iOS): Auf jeden Push MUSS unverzueglich eine sichtbare Mitteilung
 // folgen. Zeigt der Service Worker keine (weil ein Fetch haengt oder scheitert),
 // wertet iOS den Push als "still" und kappt nach wenigen Malen die Zustellung
-// fuer die ganze PWA. Deshalb ab v4:
-//   1. Die aktuellen Zahlen nur mit hartem Timeout holen (max ~4 s bis zur
-//      Mitteilung, der Fetch selbst bricht spaetestens nach 8 s ab).
-//   2. Die Mitteilung wird IMMER angezeigt - mit echter Zahl, wenn sie
-//      rechtzeitig da war, sonst generisch.
-//   3. Badge (setAppBadge) nur best-effort obendrauf.
+// fuer die ganze PWA.
+//
+// ab v5: die Zahl kommt aus badge.php (liest nur .subs/_state.json, < 100 ms)
+// statt aus 11l.php (Umweg ueber Google Apps Script war zu langsam -> lief in
+// den Timeout -> "Neue Zahlen verfuegbar" statt Badge, Nutzer-Beobachtung
+// 02.09.2026, 22:13). Ablauf:
+//   1. badge.php mit hartem Timeout holen (Race bei 5 s).
+//   2. Mitteilung IMMER anzeigen - mit echter Zahl wenn da, sonst generisch.
+//   3. setAppBadge nur best-effort obendrauf.
 
-const SW_VERSION = 'v4';
+const SW_VERSION = 'v5';
 
 self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
-async function currentWeek() {
+async function currentWeekEur() {
   try {
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 8000);
+    const t = setTimeout(() => ctrl.abort(), 6000);
     let r;
     try {
-      r = await fetch('11l.php', { credentials: 'include', cache: 'no-store', signal: ctrl.signal });
+      r = await fetch('badge.php', { credentials: 'include', cache: 'no-store', signal: ctrl.signal });
     } finally {
       clearTimeout(t);
     }
     if (!r.ok) return null;
     const d = await r.json();
-    const fx = typeof d.fxRateUsdEur === 'number' ? d.fxRateUsdEur : null;
-    if (d && typeof d.thisWeekUsdNet === 'number' && fx) {
-      return {
-        wk: d.thisWeekUsdNet * fx,
-        avg: typeof d.avgDailyUsd === 'number' ? d.avgDailyUsd * fx : null,
-      };
-    }
+    return (d && typeof d.eur === 'number') ? d.eur : null;
   } catch (e) { /* offline / kein Login / Timeout */ }
   return null;
 }
 
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
-    // Zahlen holen, aber nach spaetestens 4 s weitermachen - die Mitteilung
-    // darf nicht auf einen langsamen Fetch warten.
-    const c = await Promise.race([
-      currentWeek(),
-      new Promise((resolve) => setTimeout(() => resolve(null), 4000)),
+    // Zahl holen, aber nach spaetestens 5 s weitermachen - die Mitteilung
+    // darf nicht auf einen haengenden Fetch warten.
+    const n = await Promise.race([
+      currentWeekEur(),
+      new Promise((resolve) => setTimeout(() => resolve(null), 5000)),
     ]);
 
     let body = 'Neue Zahlen verfügbar';
-    if (c) {
-      const n = Math.round(c.wk);
-      body = 'Diese KW: ' + n + ' €' + (c.avg !== null ? '  ·  Ø/Tag ' + Math.round(c.avg) + ' €' : '');
+    if (typeof n === 'number') {
+      body = 'Diese KW: ' + n + ' €';
       if ('setAppBadge' in self.navigator) {
         try { await self.navigator.setAppBadge(n); } catch (e) {}
       }

@@ -61,6 +61,23 @@ Bedrohungsmodell-Änderung entfällt weitgehend. Restrisiko der neuen
 ein anderes Skript auf demselben Host), könnte `push-cron.php` ohne Key auslösen
 — Schaden bleibt „eine Push-Mitteilung", kein solcher Vektor bekannt.
 
+## Nachtrag — neuer Endpunkt `11l/badge.php`
+
+`sw.js` v5 holt die Badge-Zahl nicht mehr über `11l.php` (Apps-Script-Umweg, zu
+langsam für das iOS-SW-Zeitfenster), sondern über den neuen Mini-Endpunkt
+`11l/badge.php`.
+
+- **Was er tut:** liest `.subs/_state.json` (reiner Dateizugriff) und gibt
+  `{"eur": <int|null>}` zurück – den zuletzt vom Cron ermittelten
+  Wochen-EUR-Wert. Kein `UrlFetchApp`/curl, kein Apps-Script-Aufruf, keine
+  Schreibzugriffe, keine Parameter.
+- **Absicherung:** `require guard.php` + `session_require()` – gleicher
+  `11l_session`-Cookie wie `11l.php`. Ohne gültiges Cookie → HTTP 401.
+- **Worst Case bei Cookie-Leak:** Einsicht in **eine** gerundete
+  EUR-Wochenschätzung – dieselbe Zahl, die `11l.php` hinter demselben Login
+  ohnehin liefert. Kein zusätzlicher Informationsabfluss, keine Seiteneffekte.
+- Bedrohungsmodell damit **unverändert**.
+
 ## Weiterhin bewusst nicht umgesetzt
 
 Verschlüsselte Push-Payload (AES-GCM) — der Push bleibt leer, der SW holt die Zahl
