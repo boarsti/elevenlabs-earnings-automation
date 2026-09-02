@@ -104,22 +104,39 @@
   }
   body { background: var(--bg); color: var(--text); }
   .muted { color: var(--muted); }
-  /* EUR-Schaetzwert "bis jetzt ca." als Pille im Look des roten iPhone-Badges
-     (Nutzer-Anforderung 02.09.2026: gleiche Optik wie das Home-Screen-Badge,
-     zwecks Wiedererkennung) - orange gefuellt, dunkelblaue Zahl (#0b0f2b = das
-     dunkle Blau des Seitenhintergrunds; weiss hob sich auf Orange zu schwach ab,
-     Nutzer-Feedback 02.09.2026). Bewusst inline mit nur horizontalem Padding,
-     damit die Zeilen-/Kachelhoehe unveraendert bleibt. Gilt fuer Desktop
-     (#thisWeekEurEstimate) und die Mobile-Kachel (.mcB-bisjetzt). */
+  /* --- "bis jetzt ca."-EUR-Wert als Pille im Look des roten iPhone-Home-Screen-
+     Badges (Nutzer-Anforderung 02.09.2026): orange gefuellt, dunkelblaue Zahl
+     (#0b0f2b = das dunkle Blau des Seitenhintergrunds; weiss hob sich auf Orange
+     zu schwach ab). --- */
   .eur-badge,
   #mcards .mc-r .v.eur-badge {
     background: #FF8A1F; color: #0b0f2b;
     border-radius: 999px; padding: 0.06em 0.5em;
   }
-  /* Mobil: die Pille so gross wie die "Diese KW"-Zahl direkt darueber
-     (.mc-r.big .v), damit die Zahl klar lesbar ist (Nutzer-Feedback 02.09.2026). */
+  /* Falls die Pille mal wieder als normale Mobil-Listenzeile steht: so gross
+     wie eine .mc-r.big-Zahl. */
   #mcards .mc-r .v.eur-badge {
     font-size: 1.08rem; line-height: 1.3; font-weight: 800;
+  }
+
+  /* --- Feld2 "Diese Woche": zweispaltiger Kopf (Nutzer-Anforderung 02.09.2026).
+     Links kleine Ueberschrift + grosse $-Zahl (linksbuendig), rechts kleine
+     Ueberschrift + gleich grosse "bis jetzt ca."-EUR-Pille (rechtsbuendig).
+     Die frühere Listenzeile "bis jetzt ca." entfaellt. Desktop hier, das
+     Mobil-Pendant (#mcards .mcB-head) steht im @media-Block weiter unten. --- */
+  #cardWeek .fld2-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.5rem; }
+  #cardWeek .fld2-head > div { min-width: 0; }
+  #cardWeek #thisWeekUsd,
+  #cardWeek #thisWeekEurEstimate {
+    font-size: clamp(1.15rem, 2.4vw, 1.875rem);
+    line-height: 1; white-space: nowrap;
+  }
+  #cardWeek #thisWeekEurEstimate.eur-badge { padding: 0.05em 0.34em; }
+  /* Schmale 3-Spalten-Breiten (md-Grid, ~768-1120px): beide Kopfzahlen kleiner,
+     damit $-Zahl + Pille nebeneinander passen ohne umzubrechen. */
+  @media (max-width: 1120px) {
+    #cardWeek #thisWeekUsd,
+    #cardWeek #thisWeekEurEstimate { font-size: clamp(1rem, 1.7vw, 1.3rem); }
   }
   /* Insights-Popup immer weiss/dunkelgrau statt themeabhaengig - im Dark Mode setzte
      sich die (dunkle) .card-Farbe kaum vom (ebenfalls dunklen) Seitenhintergrund ab
@@ -312,6 +329,21 @@
     font-size: 0.74rem; line-height: 1.3; align-self: center;
   }
   #mcards .mc-r .l .yr { color: var(--text); font-weight: 700; }
+  /* Feld2-Kopf mobil: zweispaltig wie Desktop (Nutzer-Anforderung 02.09.2026) -
+     links "Diese KW" + grosse $-Zahl, rechts "bis jetzt" + gleich grosse
+     EUR-Pille. Ersetzt die bisherigen ersten zwei .mc-r-Zeilen der Kachel. */
+  #mcards .mcB-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.6rem; padding: 0.12rem 0 0.35rem; }
+  #mcards .mcB-head-col { display: flex; flex-direction: column; min-width: 0; }
+  #mcards .mcB-head-col.is-right { align-items: flex-end; text-align: right; }
+  #mcards .mcB-head-lbl { color: var(--muted); font-size: 0.74rem; line-height: 1.3; }
+  #mcards .mcB-head .v {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums; font-feature-settings: "tnum";
+    font-weight: 800; color: var(--text); letter-spacing: -0.01em;
+    font-size: clamp(0.95rem, 4.4vw, 1.15rem); line-height: 1.2; white-space: nowrap;
+  }
+  #mcards .mcB-head .v.amber { color: #FF8A1F; }
+  #mcards .mcB-head .v.eur-badge { color: #0b0f2b; padding: 0.05em 0.4em; }
 
   /* Verlauf: Balken bevorzugt, Linie nur wenn kein Balken da */
   #verlaufTitle { font-size: 0.85rem !important; margin-bottom: 0.35rem !important; }
@@ -419,8 +451,19 @@
         <div class="mc-r"><b class="v blue mcA-avg-proj">—</b><span class="l">Progn. Ø/Tag (diese KW)</span></div>
       </div>
       <div class="mc">
-        <div class="mc-r big"><b class="v amber mcB-week-v">—</b><span class="l">Diese KW</span></div>
-        <div class="mc-r"><b class="v mcB-bisjetzt">—</b><span class="l">bis jetzt</span></div>
+        <!-- Zweispaltiger Kopf wie Desktop-Feld2 (Nutzer-Anforderung 02.09.2026):
+             links "Diese KW" + grosse $-Zahl, rechts "bis jetzt" + gleich grosse
+             EUR-Pille. Die frühere eigene "bis jetzt"-Zeile entfaellt. -->
+        <div class="mcB-head">
+          <div class="mcB-head-col">
+            <span class="mcB-head-lbl">Diese KW</span>
+            <b class="v amber mcB-week-v">—</b>
+          </div>
+          <div class="mcB-head-col is-right">
+            <span class="mcB-head-lbl">bis jetzt</span>
+            <b class="v mcB-bisjetzt">—</b>
+          </div>
+        </div>
         <div class="mc-r"><b class="v mcB-gesamt">—</b><span class="l">aktuell gesamt</span></div>
         <div class="mc-r"><b class="v mcB-vorwoche">—</b><span class="l">Vorwoche gl. Zeitr.</span></div>
         <div class="mc-r"><b class="v blue mcB-progn-v">—</b><span class="l mcB-progn-l">Prognose</span></div>
@@ -528,16 +571,24 @@
         <p class="text-xs muted font-num mt-0.5" aria-hidden="true">&nbsp;</p>
       </div>
       <div id="cardWeek" class="card p-3">
-        <p class="text-xs muted mb-0.5 font-medium text-center">Diese Woche</p>
-        <p id="thisWeekUsd" class="text-3xl font-display font-black font-num text-center text-amber">0,00 $</p>
-        <div class="mt-2"></div>
-        <!-- Reihenfolge nach Nutzer-Anforderung 21.08.2026: "bis jetzt ca." + "aktuell
-             gesamt" nach oben, "Vorwoche gleicher Zeitraum" an 3. Stelle, "Rekord Woche"
-             ganz unten. -->
-        <div class="info-row text-xs font-num mt-0.5">
-          <span class="info-label muted">bis jetzt ca.</span>
-          <span id="thisWeekEurEstimate" class="info-value muted">&nbsp;</span>
+        <!-- Kopf zweispaltig (Nutzer-Anforderung 02.09.2026): links "Diese Woche" +
+             grosse $-Zahl linksbuendig, rechts gleich gross die "bis jetzt ca."-EUR-
+             Pille im Look des iPhone-Home-Screen-Badges. Die fruehere Listenzeile
+             "bis jetzt ca." entfaellt; an ihrer alten (ersten) Stelle bleibt eine
+             unsichtbare Platzhalterzeile, damit "aktuell gesamt" & Co. weiter
+             waagerecht mit Feld1/Feld3 fluchten. -->
+        <div class="fld2-head">
+          <div class="text-left">
+            <p class="text-xs muted mb-0.5 font-medium">Diese Woche</p>
+            <p id="thisWeekUsd" class="font-display font-black font-num text-amber">0,00 $</p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs muted mb-0.5 font-medium">bis jetzt ca.</p>
+            <span id="thisWeekEurEstimate" class="font-display font-black font-num">&nbsp;</span>
+          </div>
         </div>
+        <div class="mt-2"></div>
+        <p class="text-xs font-num mt-0.5" aria-hidden="true">&nbsp;</p>
         <div class="info-row text-xs font-num mt-0.5">
           <span class="info-label muted">aktuell gesamt</span>
           <span id="currentTotalValue" class="info-value muted">&nbsp;</span>

@@ -7,6 +7,22 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-09-02 (Nachtrag 4) — Feld2 „Diese Woche": zweispaltiger Kopf
+
+- Kopf von Feld2 jetzt zweispaltig – **Desktop und Mobile** gleich aufgebaut:
+  links kleine Überschrift „Diese Woche" / „Diese KW" + darunter die große
+  `#thisWeekUsd`-$-Zahl (linksbündig), rechts kleine Überschrift „bis jetzt ca."
+  / „bis jetzt" + darunter die gleich große EUR-Pille (`#thisWeekEurEstimate`,
+  rechtsbündig). Die bisherige Listenzeile „bis jetzt ca." entfällt.
+- Desktop: an ihrer alten (ersten) Stelle bleibt eine unsichtbare Platzhalter-
+  zeile, damit „aktuell gesamt" & Co. weiter waagerecht mit Feld1/Feld3 fluchten.
+  Kopfzahlen per `clamp()` skaliert (+ Deckel bei schmalen 3-Spalten-Breiten),
+  damit $-Zahl + Pille nie umbrechen.
+- Mobile: neuer `#mcards .mcB-head`-Block ersetzt die ersten zwei `.mc-r`-Zeilen
+  der Kachel; Rest der Kachel unverändert.
+- Nur `#cardWeek`- und `#mcards`-Markup + CSS. Keine JS-/Berechnungsänderung,
+  IDs/Klassen für `syncMcards()` bleiben.
+
 ## 2026-09-02 (Nachtrag 3) — EUR-Schätzwert als orange Pille im Dashboard
 
 - Der Wochen-EUR-Schätzwert „bis jetzt ca." (`#thisWeekEurEstimate`) wird auf der
