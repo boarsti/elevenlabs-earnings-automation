@@ -7,6 +7,17 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-09-02 (Nachtrag 2) — `Urgency: high` — DAS war der fehlende Baustein
+
+- Nach allen anderen Fixes nahm Apple die Pushes an (`gesendet: 1`), das iPhone
+  (iOS 26.6) verarbeitete sie trotzdem nicht — kein Banner, Badge eingefroren.
+- Ursache: `push-cron.php` sendete `Urgency: normal`. **iOS weckt den Service
+  Worker einer nicht im Vordergrund laufenden PWA für `normal`/`low` nicht.**
+  Umgestellt auf `Urgency: high`; zusätzlich `TTL: 120` → `86400` (ein von iOS
+  verzögerter/gedrosselter Push lief sonst ab, bevor er zugestellt wurde).
+- Ergebnis: Badge sprang erstmals im Hintergrund um (~2 Min Verzögerung — iOS
+  bündelt Web-Push, das wird nie sekundengenau, „zieht über den Tag nach").
+
 ## 2026-09-02 (Nachtrag) — Cron-Aufruf: `php /pfad` statt URL
 
 - Der STRATO-Cron ist ein **Shell-Kommando**, keine URL: eine reingeschriebene
