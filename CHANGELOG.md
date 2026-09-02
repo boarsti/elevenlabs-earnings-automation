@@ -7,6 +7,12 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-09-02 (Nachtrag 6) — Feld2-Kopf: „Diese Woche" mittig, „bis jetzt ca." raus
+
+- Desktop: Überschrift „Diese Woche" jetzt **mittig über der Zahl** (statt
+  linksbündig). Die Überschrift „bis jetzt ca." über der Pille **entfällt** –
+  die Pille steht allein rechts, unten bündig mit der $-Zahl.
+
 ## 2026-09-02 (Nachtrag 5) — Desktop: Kennzahl-Schrift + Pille-Blau
 
 - **Große Kennzahlen der oberen 3 Felder** (`#sinceYesterday`, `#thisWeekUsd`,
