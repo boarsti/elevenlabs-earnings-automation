@@ -7,6 +7,19 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-09-02 (Nachtrag 3) — EUR-Schätzwert als orange Pille im Dashboard
+
+- Der Wochen-EUR-Schätzwert „bis jetzt ca." (`#thisWeekEurEstimate`) wird auf der
+  Webseite jetzt als **orange Pille mit dunkelblauer Zahl** gezeigt – bewusst im
+  Look des roten iPhone-Home-Screen-Badges, damit man den Wert auf beiden Wegen
+  sofort wiedererkennt. Echter Wert mit Cent, kein Runden.
+- Desktop: kompakt (`text-xs`), inline in der Zeile → Zeilen-/Kachelhöhe
+  unverändert. Mobile (`#mcards .mcB-bisjetzt`): so groß wie die „Diese KW"-Zahl
+  direkt darüber (`.mc-r.big`). Ohne Wechselkurs (Anzeige „—") schlicht grau,
+  ohne Pille.
+- Farbe: `#0b0f2b` auf `#FF8A1F` (Weiß hob sich zu schwach ab). Nur Anzeige, kein
+  neuer Datenfluss.
+
 ## 2026-09-02 (Nachtrag 2) — `Urgency: high` — DAS war der fehlende Baustein
 
 - Nach allen anderen Fixes nahm Apple die Pushes an (`gesendet: 1`), das iPhone
