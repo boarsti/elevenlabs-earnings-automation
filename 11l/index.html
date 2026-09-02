@@ -104,6 +104,16 @@
   }
   body { background: var(--bg); color: var(--text); }
   .muted { color: var(--muted); }
+  /* EUR-Schaetzwert "bis jetzt ca." als Pille im Look des roten iPhone-Badges
+     (Nutzer-Anforderung 02.09.2026: gleiche Optik wie das Home-Screen-Badge,
+     zwecks Wiedererkennung) - orange gefuellt, weisse Zahl. Bewusst inline mit
+     nur horizontalem Padding, damit die Zeilen-/Kachelhoehe unveraendert bleibt.
+     Gilt fuer Desktop (#thisWeekEurEstimate) und die Mobile-Kachel (.mcB-bisjetzt). */
+  .eur-badge,
+  #mcards .mc-r .v.eur-badge {
+    background: #FF8A1F; color: #fff;
+    border-radius: 999px; padding: 0.06em 0.5em;
+  }
   /* Insights-Popup immer weiss/dunkelgrau statt themeabhaengig - im Dark Mode setzte
      sich die (dunkle) .card-Farbe kaum vom (ebenfalls dunklen) Seitenhintergrund ab
      (Nutzer-Feedback 20.08.2026). */
@@ -1910,11 +1920,10 @@ function render(data) {
   const thisWeekEurEstimateEl = document.getElementById("thisWeekEurEstimate");
   thisWeekEurEstimateEl.textContent =
     data.fxRateUsdEur ? fmtEur(data.thisWeekUsdNet * data.fxRateUsdEur) : "—";
-  // Kein Trend, sondern reine Hervorhebung in der Marken-Akzentfarbe - bewusst als
-  // eigener Literalwert statt TREND_UP_COLOR referenziert (auch wenn beide aktuell
-  // zufaellig denselben Hex-Wert haben), damit sich beide Bedeutungen unabhaengig
-  // voneinander aendern lassen.
-  thisWeekEurEstimateEl.style.color = data.fxRateUsdEur ? "#FF8A1F" : "";
+  // Als orange Pille mit weisser Zahl hervorheben - gleiche Optik wie das rote
+  // iPhone-Home-Screen-Badge, zwecks Wiedererkennung (Nutzer-Anforderung
+  // 02.09.2026). Ohne Kurs (Anzeige "—") schlicht grau, ohne Pille.
+  thisWeekEurEstimateEl.classList.toggle("eur-badge", !!data.fxRateUsdEur);
 
   // Aktueller Gesamtwert (Startwert + reale Steigerung seit dem letzten Ablese-
   // zeitpunkt 11:59, KEINE Projektion) - Nutzer-Anforderung 20.08.2026 ("wo schreiben
@@ -4103,6 +4112,9 @@ function syncMcards(data) {
 
   put(".mcB-week-v", "thisWeekUsd");
   put(".mcB-bisjetzt", "thisWeekEurEstimate");
+  // "bis jetzt ca." auch mobil als orange Pille (wie das iPhone-Badge).
+  const mbBisjetzt = root.querySelector(".mcB-bisjetzt");
+  if (mbBisjetzt) mbBisjetzt.classList.toggle("eur-badge", !!data.fxRateUsdEur);
   put(".mcB-gesamt", "currentTotalValue");
   put(".mcB-vorwoche", "thisWeekUsdPrev");
   const wpl = (txt("weekProjectionLabel") || "Prognose").replace(/^Prognose\b/, "Progn.");
