@@ -105,12 +105,12 @@
   body { background: var(--bg); color: var(--text); }
   .muted { color: var(--muted); }
   /* --- "bis jetzt ca."-EUR-Wert als Pille im Look des roten iPhone-Home-Screen-
-     Badges (Nutzer-Anforderung 02.09.2026): orange gefuellt, dunkelblaue Zahl
-     (#0b0f2b = das dunkle Blau des Seitenhintergrunds; weiss hob sich auf Orange
-     zu schwach ab). --- */
+     Badges (Nutzer-Anforderung 02.09.2026): orange gefuellt, blaue Zahl
+     (#182055 = das Blau des Kachel-Hintergrunds im Dark Mode; weiss hob sich auf
+     Orange zu schwach ab, reines #0b0f2b wirkte schwarz - Nutzer-Feedback). --- */
   .eur-badge,
   #mcards .mc-r .v.eur-badge {
-    background: #FF8A1F; color: #0b0f2b;
+    background: #FF8A1F; color: #182055;
     border-radius: 999px; padding: 0.06em 0.5em;
   }
   /* Falls die Pille mal wieder als normale Mobil-Listenzeile steht: so gross
@@ -137,6 +137,16 @@
   @media (max-width: 1120px) {
     #cardWeek #thisWeekUsd,
     #cardWeek #thisWeekEurEstimate { font-size: clamp(1rem, 1.7vw, 1.3rem); }
+  }
+  /* Grosse Kennzahlen der oberen 3 Felder: kompakte, fette System-Sans statt der
+     breiten Monospace - besser lesbar und platzsparender (Nutzer-Feedback
+     02.09.2026). Betrifft nur die Desktop-Ansicht: diese Elemente stehen
+     ausschliesslich in der (auf Mobil ausgeblendeten) section.grid. */
+  #sinceYesterday, #avgDaily,
+  #cardWeek #thisWeekUsd, #cardWeek #thisWeekEurEstimate {
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
   }
   /* Insights-Popup immer weiss/dunkelgrau statt themeabhaengig - im Dark Mode setzte
      sich die (dunkle) .card-Farbe kaum vom (ebenfalls dunklen) Seitenhintergrund ab
@@ -343,7 +353,7 @@
     font-size: clamp(0.95rem, 4.4vw, 1.15rem); line-height: 1.2; white-space: nowrap;
   }
   #mcards .mcB-head .v.amber { color: #FF8A1F; }
-  #mcards .mcB-head .v.eur-badge { color: #0b0f2b; padding: 0.05em 0.4em; }
+  #mcards .mcB-head .v.eur-badge { color: #182055; padding: 0.05em 0.4em; }
 
   /* Verlauf: Balken bevorzugt, Linie nur wenn kein Balken da */
   #verlaufTitle { font-size: 0.85rem !important; margin-bottom: 0.35rem !important; }

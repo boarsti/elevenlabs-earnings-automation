@@ -7,6 +7,15 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-09-02 (Nachtrag 5) — Desktop: Kennzahl-Schrift + Pille-Blau
+
+- **Große Kennzahlen der oberen 3 Felder** (`#sinceYesterday`, `#thisWeekUsd`,
+  `#thisWeekEurEstimate`, `#avgDaily`) laufen jetzt in fetter System-Sans statt
+  der breiten Monospace – besser lesbar und platzsparender. Nur Desktop (die
+  Elemente stehen ausschließlich in `section.grid`).
+- **Pille-Zahl** von `#0b0f2b` (wirkte schwarz) auf **`#182055`** – das Blau des
+  Kachel-Hintergrunds im Dark Mode. Kontrast auf Orange ~6:1.
+
 ## 2026-09-02 (Nachtrag 4) — Feld2 „Diese Woche": zweispaltiger Kopf
 
 - Kopf von Feld2 jetzt zweispaltig – **Desktop und Mobile** gleich aufgebaut:
