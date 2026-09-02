@@ -155,9 +155,13 @@ foreach ($subs as $file) {
         CURLOPT_POSTFIELDS     => '',
         CURLOPT_HTTPHEADER     => [
             'Authorization: vapid t=' . $jwt . ', k=' . VAPID_PUBLIC,
-            'TTL: 120',
+            // TTL grosszuegig: iOS drosselt Web-Push fuer PWAs stark - ein kurz
+            // aufbewahrter Push wird sonst verworfen, bevor iOS ihn zustellt.
+            'TTL: 86400',
             'Content-Length: 0',
-            'Urgency: normal',
+            // iOS weckt den Service Worker fuer 'normal'/'low' oft gar nicht,
+            // wenn die PWA nicht im Vordergrund ist - nur 'high' wird respektiert.
+            'Urgency: high',
         ],
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => 15,
