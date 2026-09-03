@@ -7,6 +7,26 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-09-03 — Verlauf „Monat": Zurück-Pfeile am Kurvendiagramm (2. Anlauf, getestet)
+
+- Nach dem Monatswechsel zeigte das linke Kurvendiagramm im „Monat"-Tab nur den
+  fast leeren neuen Monat ohne Kontext. Jetzt: eigene Pfeilzeile
+  **`◂  August 2026  ▸`** direkt über der Kurve.
+- **Getrennt** von den Balkendiagramm-Pfeilen (eigener `curveOffset`) – die
+  schieben ein 13-Monats-Fenster, was für die Tages-Kurve nicht passt. `◂` = ein
+  Monat zurück, `▸` = zurück zum aktuellen Monat (nur sichtbar, wenn
+  zurückgeblättert); `◂` verschwindet am Ende der Historie.
+- `buildMonthCompare(daily, offset)` liefert den entsprechenden Monat inkl.
+  Vormonats-/Vorjahresvergleich; Legende zeigt bei zurückgeblättertem Monat echte
+  Monatsnamen („August 2026 / Juli"). Tab-Wechsel setzt zurück.
+- **Nur Desktop.** Die Pfeilzeile ist bewusst ein Geschwister VOR dem
+  Chart-Flexcontainer – kein Eingriff in dessen Layout (der 1. Anlauf, revertet
+  in `ec2d9cb`, hatte genau da einen Layout-Bug + einen Scope-Fehler).
+- **Verifiziert** mit `11l/tests/chart-render.js` – lädt die echte `index.html`
+  headless (Playwright/Chromium) mit synthetischen Daten und prüft alle Tabs +
+  die Pfeil-Navigation + Mobil-Ausblendung; null Konsolenfehler. Woche/Tag/
+  Jahr/Gesamt unverändert (blaue Vorwochen-Kurve regressionsgeprüft).
+
 ## 2026-09-02 (Nachtrag 7) — Badge-Push: eigener schneller Endpunkt `badge.php`
 
 - **Symptom:** Push kam auf dem iPhone an (Banner 22:13), aber „Neue Zahlen

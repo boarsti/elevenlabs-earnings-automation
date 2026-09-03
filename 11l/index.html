@@ -365,6 +365,7 @@
   .flex.gap-4:has(> #dailyBarWrap:not(.hidden)) > div:first-child { display: none !important; }
   .flex.gap-4:not(:has(> #dailyBarWrap:not(.hidden))) > div:first-child { height: 185px !important; }
   #historyChart, #dailyBarChart, #voiceLineChart { max-height: 200px !important; }
+  #curveNav { display: none !important; } /* Kurven-Zurueck-Pfeile: nur Desktop (Nutzer-Anforderung 03.09.2026) */
   #voicesView > .flex.gap-4 { flex-direction: column !important; }
   #voiceChartWrap { width: 100% !important; height: 190px !important; }
   #voiceTableCol { width: 100% !important; }
@@ -721,6 +722,17 @@
         <span style="display:inline-block; width:10px; height:10px; background:rgba(154,160,199,0.4); border-radius:2px; vertical-align:middle; margin-right:5px;"></span>
         Graue Fläche: Bevölkerungsanwesenheit außerhalb Schulferien (Kontext, kein belegter Zusammenhang — siehe Ferienradar unten)
       </p>
+      <!-- Zurueck-Navigation NUR fuer das linke Kurvendiagramm (Nutzer-Anforderung
+           03.09.2026): eigener Offset (curveOffset), unabhaengig von den
+           Balkendiagramm-Pfeilen. Bewusst als Geschwister VOR dem Chart-Flex-
+           container - kein Eingriff in dessen Layout. Standard versteckt;
+           updateChart() blendet sie nur in der Monatsansicht ein. Nur Desktop
+           (siehe #curveNav-Regel im @media-Block). Breite ~ wie das linke Chart. -->
+      <div id="curveNav" class="hidden flex items-center justify-between text-xs muted" style="width: calc(67% - 0.5rem); margin: -2px 0 4px;">
+        <button id="curvePrevBtn" class="nav-arrow" title="Früherer Monat">◂</button>
+        <span id="curveNavLabel" style="flex:1; text-align:center;"></span>
+        <button id="curveNextBtn" class="nav-arrow" title="Zurück zum aktuellen Monat">▸</button>
+      </div>
       <div class="flex gap-4" style="height:260px;">
         <div class="flex-1" style="min-width:0; position:relative;">
           <canvas id="historyChart"></canvas>
@@ -2152,6 +2164,10 @@ let currentRange = "weekly";
 // aktuelles Fenster. Wird bei jedem Tab-Wechsel zurueckgesetzt, siehe range-btn
 // Klick-Handler weiter unten.
 let barChartOffset = 0;
+// Getrennt davon: Blaetter-Offset NUR fuer das linke Kurvendiagramm (Nutzer-
+// Anforderung 03.09.2026) - derzeit nur in der Monatsansicht. 0 = aktuell, wird
+// wie barChartOffset bei jedem Tab-Wechsel zurueckgesetzt.
+let curveOffset = 0;
 
 // Montag-verankerter ISO-Wochenschluessel ("YYYY-MM-DD" des Wochenmontags) - rein
 // kalendarisch, unabhaengig vom ElevenLabs-Ablesezeitpunkt (fuer die visuelle
@@ -2437,7 +2453,12 @@ function buildWeekCompare(daily, weekOffset = 0, intraday = [], readoutTimeWeekl
   };
 }
 
-function buildMonthCompare(daily) {
+// offset (Nutzer-Anforderung 03.09.2026: "Pfeile am linken Graphen, um in den
+// Vormonat zu schauen - nach dem Monatswechsel ist der neue Monat sonst leer und
+// ohne Kontext"): 0 = neuester Datenmonat (Standard), 1 = der Monat davor, usw.
+// null, sobald kein aelterer Monat mehr fuer den Vergleich da ist -> daran
+// erkennt updateChart(), dass der Zurueck-Pfeil auszublenden ist.
+function buildMonthCompare(daily, offset = 0) {
   const byMonth = {};
   daily.forEach((p) => {
     const mk = p.date.slice(0, 7);
@@ -2445,9 +2466,12 @@ function buildMonthCompare(daily) {
   });
   const monthKeys = Object.keys(byMonth).sort();
   if (monthKeys.length < 2) return null;
-  const thisMonthKey = monthKeys[monthKeys.length - 1];
+  const idx = monthKeys.length - 1 - offset;
+  if (idx < 1) return null; // kein Vormonat mehr fuer den Vergleich
+  const thisMonthKey = monthKeys[idx];
+  const lastMonthKey = monthKeys[idx - 1];
   const thisMonth = byMonth[thisMonthKey];
-  const lastMonth = byMonth[monthKeys[monthKeys.length - 2]];
+  const lastMonth = byMonth[lastMonthKey];
   const maxLen = Math.max(thisMonth.length, lastMonth.length, 28);
   // Wochentag + Tag.Monat statt nur der Tageszahl, z.B. "Di 4.8." (Nutzer-Feedback).
   const dayNames = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
@@ -2458,17 +2482,21 @@ function buildMonthCompare(daily) {
   });
   // Vorjahr: derselbe Kalendermonat im Vorjahr (Nutzer-Feedback 19.08.2026).
   const [thisMonthYear, thisMonthNum] = thisMonthKey.split("-");
+  const lastMonthNum = lastMonthKey.split("-")[1];
   const lastYearMonthKey = `${Number(thisMonthYear) - 1}-${thisMonthNum}`;
   const lastYearMonth = byMonth[lastYearMonthKey] || null;
   const monthNamesShort = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+  const monthNamesFull = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
   return {
     labels,
     thisValues: labels.map((_, i) => thisMonth[i]?.usd ?? null),
     lastValues: labels.map((_, i) => lastMonth[i]?.usd ?? null),
     lastYearValues: lastYearMonth ? labels.map((_, i) => lastYearMonth[i]?.usd ?? null) : null,
-    thisLabel: "Dieser Monat",
-    lastLabel: "Vormonat",
+    thisLabel: offset === 0 ? "Dieser Monat" : `${monthNamesFull[Number(thisMonthNum) - 1]} ${thisMonthYear}`,
+    lastLabel: offset === 0 ? "Vormonat" : monthNamesFull[Number(lastMonthNum) - 1],
     lastYearLabel: `Vorjahr (${monthNamesShort[Number(thisMonthNum) - 1]})`,
+    // Beschriftung fuer die Pfeil-Kopfzeile ueber dem Kurvendiagramm.
+    navLabel: `${monthNamesFull[Number(thisMonthNum) - 1]} ${thisMonthYear}`,
   };
 }
 
@@ -2772,6 +2800,7 @@ function syncYearArchiveTabs() {
     btn.textContent = year;
     btn.addEventListener("click", () => {
       barChartOffset = 0;
+      curveOffset = 0;
       updateChart(btn.dataset.range);
     });
     strip.insertBefore(btn, anchor);
@@ -3056,8 +3085,15 @@ function updateChart(range) {
         : range === "weekly"
         ? buildWeekCompare(latestData.history?.daily ?? [], 0, latestData.history?.intraday ?? [], latestData.readoutTimeWeekly, latestData.history?.weekly ?? [])
         : range === "monthly"
-        ? buildMonthCompare(latestData.history?.daily ?? [])
+        ? buildMonthCompare(latestData.history?.daily ?? [], curveOffset)
         : buildYearCompare(latestData.history?.monthly ?? [], archiveYearMatch ? archiveYearMatch[1] : undefined);
+
+    // Zu weit zurueckgeblaettert (z.B. nach einem Daten-Reload): auf aktuell
+    // zuruecksetzen und neu zeichnen.
+    if (range === "monthly" && !cmp && curveOffset > 0) {
+      curveOffset = 0;
+      return updateChart(range);
+    }
 
     // Balkendiagramm neben der Linie - Inhalt je nach Ansicht (Nutzer-Feedback
     // 20.08.2026): in "Tag" das Tagesumsatz-Balkendiagramm der aktuellen Woche (mit
@@ -3447,6 +3483,23 @@ function updateChart(range) {
     },
   });
 
+  // Zurueck-Navigation NUR fuer das linke Kurvendiagramm (Nutzer-Anforderung
+  // 03.09.2026), getrennt von den Balkendiagramm-Pfeilen. Derzeit nur Monat:
+  // "◂" = ein Monat zurueck, "▸" = zurueck zum aktuellen Monat. "cmp" von oben
+  // ist hier nicht mehr im Scope (steckt im else-Block) - Monatsvergleich fuer
+  // die Pfeilzeile daher eigenstaendig neu berechnen.
+  const curveNav = document.getElementById("curveNav");
+  const curveMonthCmp = range === "monthly" ? buildMonthCompare(latestData.history?.daily ?? [], curveOffset) : null;
+  if (curveMonthCmp) {
+    curveNav.classList.remove("hidden");
+    document.getElementById("curveNavLabel").textContent = curveMonthCmp.navLabel || "";
+    const olderExists = !!buildMonthCompare(latestData.history?.daily ?? [], curveOffset + 1);
+    document.getElementById("curvePrevBtn").style.visibility = olderExists ? "visible" : "hidden";
+    document.getElementById("curveNextBtn").style.visibility = curveOffset > 0 ? "visible" : "hidden";
+  } else {
+    curveNav.classList.add("hidden");
+  }
+
   // Balkendiagramm neben der Linie - Inhalt je nach Ansicht, siehe die build*Bars()-
   // Funktionen oben (Nutzer-Feedback 20.08.2026). In der Jahresansicht 1/4 statt
   // 1/3 Breite (weniger Balken - aktuell nur 2025+2026).
@@ -3561,7 +3614,8 @@ function updateChart(range) {
 
 document.querySelectorAll(".range-btn").forEach((b) =>
   b.addEventListener("click", () => {
-    barChartOffset = 0; // Tab-Wechsel setzt die Balkendiagramm-Navigation zurueck
+    barChartOffset = 0; // Tab-Wechsel setzt beide Blaetter-Navigationen zurueck
+    curveOffset = 0;
     updateChart(b.dataset.range);
   })
 );
@@ -3575,6 +3629,17 @@ document.getElementById("barChartPrevBtn").addEventListener("click", () => {
 });
 document.getElementById("barChartNextBtn").addEventListener("click", () => {
   if (barChartOffset > 0) barChartOffset -= 1;
+  updateChart(currentRange);
+});
+
+// Pfeil-Navigation NUR fuer das linke Kurvendiagramm (Nutzer-Anforderung
+// 03.09.2026), unabhaengig vom Balkendiagramm. Derzeit nur Monatsansicht.
+document.getElementById("curvePrevBtn").addEventListener("click", () => {
+  curveOffset += 1;
+  updateChart(currentRange);
+});
+document.getElementById("curveNextBtn").addEventListener("click", () => {
+  if (curveOffset > 0) curveOffset -= 1;
   updateChart(currentRange);
 });
 
