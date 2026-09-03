@@ -7,6 +7,23 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-09-03 — Verlauf „Monat": eigene Zurück-Pfeile am Kurvendiagramm
+
+- **Problem:** Nach dem Monatswechsel zeigte das linke Kurvendiagramm im
+  „Monat"-Tab nur den (noch fast leeren) neuen Monat, ohne Möglichkeit in den
+  Vormonat zu schauen.
+- **Neu:** eigene Pfeilzeile `◂ August 2026 ▸` **direkt über dem linken
+  Kurvendiagramm** – unabhängig von den Balkendiagramm-Pfeilen (die ein
+  13-Monats-Fenster schieben, was für die Tages-Kurve nicht passt). `◂` = ein
+  Monat zurück, `▸` = zurück zum aktuellen Monat.
+- Neuer Zustand `curveOffset` (getrennt von `barChartOffset`), Reset bei jedem
+  Tab-Wechsel. `buildMonthCompare(daily, offset)` liefert den entsprechenden
+  Monat inkl. Vormonats-/Vorjahresvergleich; Legende zeigt bei zurückgeblättertem
+  Monat die echten Monatsnamen. `◂` verschwindet, sobald keine ältere Historie
+  mehr da ist.
+- **Nur Desktop.** Nur `index.html`. Balkendiagramm unverändert. Woche/Tag folgen
+  später auf Wunsch.
+
 ## 2026-09-02 (Nachtrag 7) — Badge-Push: eigener schneller Endpunkt `badge.php`
 
 - **Symptom:** Push kam auf dem iPhone an (Banner 22:13), aber „Neue Zahlen
