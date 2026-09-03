@@ -3486,13 +3486,10 @@ function updateChart(range) {
   // Pfeil-Navigation NUR fuer das linke Kurvendiagramm (Nutzer-Anforderung
   // 03.09.2026), getrennt von den Balkendiagramm-Pfeilen. Derzeit nur in der
   // Monatsansicht: "◂" = ein Monat zurueck, "▸" = zurueck zum aktuellen Monat.
-  // Hinweis: "cmp" von oben ist hier nicht mehr im Scope (steckt im else-Block),
-  // deshalb den Monatsvergleich fuer die Pfeilzeile eigenstaendig neu berechnen.
   const curveNav = document.getElementById("curveNav");
-  const monthCmp = range === "monthly" ? buildMonthCompare(latestData.history?.daily ?? [], curveOffset) : null;
-  if (monthCmp) {
+  if (range === "monthly" && cmp) {
     curveNav.classList.remove("hidden");
-    document.getElementById("curveNavLabel").textContent = monthCmp.navLabel || "";
+    document.getElementById("curveNavLabel").textContent = cmp.navLabel || "";
     const olderExists = !!buildMonthCompare(latestData.history?.daily ?? [], curveOffset + 1);
     document.getElementById("curvePrevBtn").style.visibility = olderExists ? "visible" : "hidden";
     document.getElementById("curveNextBtn").style.visibility = curveOffset > 0 ? "visible" : "hidden";
