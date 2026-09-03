@@ -7,25 +7,30 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
-## 2026-09-03 — Verlauf „Monat": Zurück-Pfeile am Kurvendiagramm (2. Anlauf, getestet)
+## 2026-09-03 — Verlauf Monat + KW: durch die Historie scrollen (getestet)
 
-- Nach dem Monatswechsel zeigte das linke Kurvendiagramm im „Monat"-Tab nur den
-  fast leeren neuen Monat ohne Kontext. Jetzt: eigene Pfeilzeile
-  **`◂  August 2026  ▸`** direkt über der Kurve.
-- **Getrennt** von den Balkendiagramm-Pfeilen (eigener `curveOffset`) – die
-  schieben ein 13-Monats-Fenster, was für die Tages-Kurve nicht passt. `◂` = ein
-  Monat zurück, `▸` = zurück zum aktuellen Monat (nur sichtbar, wenn
-  zurückgeblättert); `◂` verschwindet am Ende der Historie.
-- `buildMonthCompare(daily, offset)` liefert den entsprechenden Monat inkl.
-  Vormonats-/Vorjahresvergleich; Legende zeigt bei zurückgeblättertem Monat echte
-  Monatsnamen („August 2026 / Juli"). Tab-Wechsel setzt zurück.
-- **Nur Desktop.** Die Pfeilzeile ist bewusst ein Geschwister VOR dem
-  Chart-Flexcontainer – kein Eingriff in dessen Layout (der 1. Anlauf, revertet
-  in `ec2d9cb`, hatte genau da einen Layout-Bug + einen Scope-Fehler).
+- Nach dem Perioden-Wechsel zeigte das linke Kurvendiagramm im „Monat"- und
+  „KW"-Tab nur die fast leere neue Periode ohne Kontext. Jetzt: eigene Pfeilzeile
+  **`◂  28.7. – 27.8.  ▸`** direkt über der Kurve.
+- **Getrennt** von den Balkendiagramm-Pfeilen (eigener `curveOffset`). Bei
+  `curveOffset 0` alles wie bisher (September-Kurve mit Vormonat/Vorjahr bzw.
+  KW-Kurve mit Vorwoche + Live-Punkt). Ab dem ersten `◂`-Klick wird die Kurve zu
+  einem **gleitenden Tages-Fenster** über `history.daily`, das pro Klick um
+  **1 Woche** zurückrutscht (Monat: 31-Tage-Fenster, KW: 8-Tage-Fenster). `▸`
+  wieder vor; `◂` verschwindet am Anfang der Historie.
+- Im gescrollten Zustand nur die Hauptkurve + graue „vor 1 Jahr (gleicher
+  Zeitraum)"-Linie; die blaue Vorperiode-Linie entfällt (für ein frei gewähltes
+  Fenster sinnlos). KW nutzt dann die einfache Kategorie-Achse (kein
+  Wochenanker/Live-Punkt). Label = Datumsbereich.
+- Neue Funktion `buildDailyWindowCompare(daily, weeksBack, windowDays)`;
+  `buildMonthCompare` wieder ohne Offset-Parameter. Tab-Wechsel setzt zurück.
+  **Nur Desktop.** Pfeilzeile als Geschwister VOR dem Chart-Flexcontainer (der
+  1. Anlauf, revertet in `ec2d9cb`, hatte da einen Layout- + einen Scope-Fehler).
 - **Verifiziert** mit `11l/tests/chart-render.js` – lädt die echte `index.html`
-  headless (Playwright/Chromium) mit synthetischen Daten und prüft alle Tabs +
-  die Pfeil-Navigation + Mobil-Ausblendung; null Konsolenfehler. Woche/Tag/
-  Jahr/Gesamt unverändert (blaue Vorwochen-Kurve regressionsgeprüft).
+  headless (Playwright/Chromium) mit synthetischen Daten, prüft beide Tabs +
+  Schrittweite (7 Tage) + Historien-Grenze + „zurück zur Normalansicht" +
+  Tab-Reset + Mobil-Ausblendung; Tag/Jahr/Gesamt regressionsgeprüft, null
+  Konsolenfehler.
 
 ## 2026-09-02 (Nachtrag 7) — Badge-Push: eigener schneller Endpunkt `badge.php`
 

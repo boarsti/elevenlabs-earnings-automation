@@ -126,41 +126,65 @@ function buildFixture() {
     return vis;
   };
 
-  console.log("\n# Woche (Regression)");
-  await page.click("#btnWeekly"); await page.waitForTimeout(600);
-  assert(!(await nav()).visible, "curveNav in Woche versteckt");
-  assert((await dsLabels()).includes("Vorwoche"), "blaue Vorwochen-Kurve vorhanden");
-  await shot("weekly.png");
+  const parseRange = (label) => {
+    // "6.8. – 5.9." -> [startMs, endMs] (Jahr egal, nur Abstand pruefen)
+    const m = label.match(/(\d+)\.(\d+)\.\s*[–-]\s*(\d+)\.(\d+)\./);
+    if (!m) return null;
+    const y = 2026;
+    return [Date.UTC(y, +m[2] - 1, +m[1]), Date.UTC(y, +m[4] - 1, +m[3])];
+  };
 
-  console.log("\n# Monat offset 0");
-  await page.click("#btnMonthly"); await page.waitForTimeout(600);
-  let n = await nav();
-  assert(n.visible, "curveNav in Monat sichtbar");
-  assert(n.label === "September 2026", `Label = 'September 2026' (ist '${n.label}')`);
-  assert(n.prevVisible && !n.nextVisible, "◂ sichtbar, ▸ versteckt bei offset 0");
-  await shot("monthly-o0.png");
+  for (const [tab, btn, o0label, winDays] of [
+    ["Woche", "#btnWeekly", "diese Woche", 8],
+    ["Monat", "#btnMonthly", "dieser Monat", 31],
+  ]) {
+    console.log(`\n# ${tab}-Tab: Pfeile + gleitendes Fenster`);
+    await page.click(btn); await page.waitForTimeout(700);
+    let n = await nav();
+    assert(n.visible, `curveNav in ${tab} sichtbar`);
+    assert(n.label === o0label, `offset 0 Label = '${o0label}' (ist '${n.label}')`);
+    assert(n.prevVisible && !n.nextVisible, "offset 0: ◂ sichtbar, ▸ versteckt");
+    assert(n.curveOffset === 0, "offset 0");
+    let ds = await dsLabels();
+    assert(ds.includes(tab === "Woche" ? "Vorwoche" : "Vormonat"), `offset 0: blaue Vorperiode-Linie da (${ds})`);
+    await shot(`${tab}-o0.png`);
 
-  console.log("\n# Monat 1x zurueck");
-  await page.click("#curvePrevBtn"); await page.waitForTimeout(600);
-  n = await nav();
-  assert(n.label === "August 2026", `Label = 'August 2026' (ist '${n.label}')`);
-  assert(n.prevVisible && n.nextVisible, "beide Pfeile sichtbar bei offset 1");
-  assert((await dsLabels()).some((l) => /August 2026/.test(l)), "Legende auf echten Monatsnamen umgestellt");
-  await shot("monthly-o1.png");
+    console.log(`  → 1x ◂`);
+    await page.click("#curvePrevBtn"); await page.waitForTimeout(700);
+    n = await nav();
+    const r1 = parseRange(n.label);
+    assert(!!r1, `offset 1 Label ist ein Datumsbereich (ist '${n.label}')`);
+    assert(r1 && Math.round((r1[1] - r1[0]) / 864e5) + 1 === winDays, `Fensterbreite ${winDays} Tage`);
+    assert(n.prevVisible && n.nextVisible, "offset 1: beide Pfeile sichtbar");
+    ds = await dsLabels();
+    assert(!ds.includes("Vorwoche") && !ds.includes("Vormonat"), `offset 1: keine blaue Vorperiode-Linie (${ds})`);
+    await shot(`${tab}-o1.png`);
 
-  console.log("\n# Monat bis Historien-Ende");
-  for (let i = 0; i < 12; i++) { if (!(await clickIfVisible("#curvePrevBtn"))) break; await page.waitForTimeout(120); }
-  n = await nav();
-  assert(!n.prevVisible, "◂ versteckt am Historien-Ende");
-  assert(n.nextVisible, "▸ sichtbar am Historien-Ende");
-  await shot("monthly-maxback.png");
+    console.log(`  → noch 1x ◂ (Schritt = 1 Woche?)`);
+    await page.click("#curvePrevBtn"); await page.waitForTimeout(700);
+    const r2 = parseRange((await nav()).label);
+    assert(r2 && Math.round((r1[0] - r2[0]) / 864e5) === 7, `Schritt = 7 Tage (ist ${r2 ? Math.round((r1[0] - r2[0]) / 864e5) : "?"})`);
 
-  console.log("\n# Monat zurueck zu aktuell + Tab-Reset");
-  for (let i = 0; i < 15; i++) { if (!(await clickIfVisible("#curveNextBtn"))) break; await page.waitForTimeout(90); }
-  assert((await nav()).label === "September 2026", "wieder bei September 2026");
-  await page.click("#btnWeekly"); await page.waitForTimeout(400);
+    console.log(`  → bis Historien-Ende`);
+    for (let i = 0; i < 100; i++) { if (!(await clickIfVisible("#curvePrevBtn"))) break; await page.waitForTimeout(35); }
+    assert(!(await nav()).prevVisible, "◂ versteckt am Historien-Ende");
+    assert((await nav()).nextVisible, "▸ sichtbar am Historien-Ende");
+    assert(errors.length === 0, "kein Fehler beim Scrollen ans Ende");
+    await shot(`${tab}-maxback.png`);
+
+    console.log(`  → ▸ zurueck zur Normalansicht`);
+    for (let i = 0; i < 120; i++) { if (!(await clickIfVisible("#curveNextBtn"))) break; await page.waitForTimeout(30); }
+    n = await nav();
+    assert(n.curveOffset === 0 && n.label === o0label, `wieder offset 0 ('${n.label}')`);
+    ds = await dsLabels();
+    assert(ds.includes(tab === "Woche" ? "Vorwoche" : "Vormonat"), "Normalansicht wiederhergestellt (blaue Linie zurueck)");
+  }
+
+  console.log("\n# Tab-Wechsel setzt curveOffset zurueck");
   await page.click("#btnMonthly"); await page.waitForTimeout(400);
-  assert((await nav()).curveOffset === 0, "curveOffset nach Tab-Wechsel auf 0");
+  await page.click("#curvePrevBtn"); await page.waitForTimeout(400);
+  await page.click("#btnWeekly"); await page.waitForTimeout(400);
+  assert((await nav()).curveOffset === 0, "curveOffset nach Tab-Wechsel = 0");
 
   console.log("\n# Tag / Jahr / Gesamt (kein curveNav, kein Fehler)");
   for (const [id, name] of [["#btnDaily", "Tag"], ["#btnYearly", "Jahr"], ['[data-range="total"]', "Gesamt"]]) {

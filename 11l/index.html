@@ -725,13 +725,14 @@
       <!-- Zurueck-Navigation NUR fuer das linke Kurvendiagramm (Nutzer-Anforderung
            03.09.2026): eigener Offset (curveOffset), unabhaengig von den
            Balkendiagramm-Pfeilen. Bewusst als Geschwister VOR dem Chart-Flex-
-           container - kein Eingriff in dessen Layout. Standard versteckt;
-           updateChart() blendet sie nur in der Monatsansicht ein. Nur Desktop
-           (siehe #curveNav-Regel im @media-Block). Breite ~ wie das linke Chart. -->
+           container - kein Eingriff in dessen Layout. updateChart() blendet sie
+           in Monat + KW ein: "◂" = 1 Woche weiter zurueck (gleitendes Tages-
+           Fenster), "▸" = wieder vor bis zur Normalansicht. Nur Desktop (siehe
+           #curveNav-Regel im @media-Block). Breite ~ wie das linke Chart. -->
       <div id="curveNav" class="hidden flex items-center justify-between text-xs muted" style="width: calc(67% - 0.5rem); margin: -2px 0 4px;">
-        <button id="curvePrevBtn" class="nav-arrow" title="Früherer Monat">◂</button>
+        <button id="curvePrevBtn" class="nav-arrow" title="Eine Woche weiter zurück">◂</button>
         <span id="curveNavLabel" style="flex:1; text-align:center;"></span>
-        <button id="curveNextBtn" class="nav-arrow" title="Zurück zum aktuellen Monat">▸</button>
+        <button id="curveNextBtn" class="nav-arrow" title="Zurück zur aktuellen Ansicht">▸</button>
       </div>
       <div class="flex gap-4" style="height:260px;">
         <div class="flex-1" style="min-width:0; position:relative;">
@@ -2453,12 +2454,7 @@ function buildWeekCompare(daily, weekOffset = 0, intraday = [], readoutTimeWeekl
   };
 }
 
-// offset (Nutzer-Anforderung 03.09.2026: "Pfeile am linken Graphen, um in den
-// Vormonat zu schauen - nach dem Monatswechsel ist der neue Monat sonst leer und
-// ohne Kontext"): 0 = neuester Datenmonat (Standard), 1 = der Monat davor, usw.
-// null, sobald kein aelterer Monat mehr fuer den Vergleich da ist -> daran
-// erkennt updateChart(), dass der Zurueck-Pfeil auszublenden ist.
-function buildMonthCompare(daily, offset = 0) {
+function buildMonthCompare(daily) {
   const byMonth = {};
   daily.forEach((p) => {
     const mk = p.date.slice(0, 7);
@@ -2466,12 +2462,9 @@ function buildMonthCompare(daily, offset = 0) {
   });
   const monthKeys = Object.keys(byMonth).sort();
   if (monthKeys.length < 2) return null;
-  const idx = monthKeys.length - 1 - offset;
-  if (idx < 1) return null; // kein Vormonat mehr fuer den Vergleich
-  const thisMonthKey = monthKeys[idx];
-  const lastMonthKey = monthKeys[idx - 1];
+  const thisMonthKey = monthKeys[monthKeys.length - 1];
   const thisMonth = byMonth[thisMonthKey];
-  const lastMonth = byMonth[lastMonthKey];
+  const lastMonth = byMonth[monthKeys[monthKeys.length - 2]];
   const maxLen = Math.max(thisMonth.length, lastMonth.length, 28);
   // Wochentag + Tag.Monat statt nur der Tageszahl, z.B. "Di 4.8." (Nutzer-Feedback).
   const dayNames = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
@@ -2482,21 +2475,59 @@ function buildMonthCompare(daily, offset = 0) {
   });
   // Vorjahr: derselbe Kalendermonat im Vorjahr (Nutzer-Feedback 19.08.2026).
   const [thisMonthYear, thisMonthNum] = thisMonthKey.split("-");
-  const lastMonthNum = lastMonthKey.split("-")[1];
   const lastYearMonthKey = `${Number(thisMonthYear) - 1}-${thisMonthNum}`;
   const lastYearMonth = byMonth[lastYearMonthKey] || null;
   const monthNamesShort = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
-  const monthNamesFull = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
   return {
     labels,
     thisValues: labels.map((_, i) => thisMonth[i]?.usd ?? null),
     lastValues: labels.map((_, i) => lastMonth[i]?.usd ?? null),
     lastYearValues: lastYearMonth ? labels.map((_, i) => lastYearMonth[i]?.usd ?? null) : null,
-    thisLabel: offset === 0 ? "Dieser Monat" : `${monthNamesFull[Number(thisMonthNum) - 1]} ${thisMonthYear}`,
-    lastLabel: offset === 0 ? "Vormonat" : monthNamesFull[Number(lastMonthNum) - 1],
+    thisLabel: "Dieser Monat",
+    lastLabel: "Vormonat",
     lastYearLabel: `Vorjahr (${monthNamesShort[Number(thisMonthNum) - 1]})`,
-    // Beschriftung fuer die Pfeil-Kopfzeile ueber dem Kurvendiagramm.
-    navLabel: `${monthNamesFull[Number(thisMonthNum) - 1]} ${thisMonthYear}`,
+  };
+}
+
+// Gleitendes Tages-Fenster ueber history.daily (Nutzer-Anforderung 03.09.2026:
+// "im Tagesraster durch die Historie scrollen, nicht monatsweise springen").
+// Nur bei curveOffset > 0 im Monat-/KW-Tab genutzt - bei Offset 0 bleibt die
+// normale Monats-/Wochenansicht.
+//   weeksBack   = wie viele Wochen (7 Tage) das Fensterende vor dem letzten
+//                 Datenpunkt liegt.
+//   windowDays  = Fensterbreite (Monat ~31, KW ~8).
+// Zeigt nur die Hauptkurve (USD-Zaehler) + die graue "vor 1 Jahr"-Linie
+// (dasselbe Fenster ein Jahr frueher); KEINE "Vorperiode"-Linie, die ergaebe
+// fuer ein frei geschobenes Fenster keinen Sinn. null, sobald das Fensterende
+// vor dem ersten bekannten Tag liegt -> Zurueck-Pfeil ausblenden.
+function buildDailyWindowCompare(daily, weeksBack, windowDays) {
+  const sorted = [...daily].sort((a, b) => (a.date < b.date ? -1 : 1));
+  if (!sorted.length) return null;
+  const byDate = {};
+  sorted.forEach((r) => { byDate[r.date] = r; });
+  const DAY = 24 * 60 * 60 * 1000;
+  const firstMs = new Date(sorted[0].date + "T00:00:00Z").getTime();
+  const lastMs = new Date(sorted[sorted.length - 1].date + "T00:00:00Z").getTime();
+  const endMs = lastMs - weeksBack * 7 * DAY;
+  const startMs = endMs - (windowDays - 1) * DAY;
+  if (endMs < firstMs) return null; // ganz vor der Historie -> nicht weiter zurueck
+  const dayNames = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  const days = [];
+  for (let ms = startMs; ms <= endMs; ms += DAY) days.push(new Date(ms));
+  const key = (d) => d.toISOString().slice(0, 10);
+  const keyLastYear = (d) => { const x = new Date(d); x.setUTCFullYear(x.getUTCFullYear() - 1); return x.toISOString().slice(0, 10); };
+  const shortDate = (d) => `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`;
+  const lastYearRaw = days.map((d) => byDate[keyLastYear(d)]?.usd ?? null);
+  const rangeLabel = `${shortDate(days[0])} – ${shortDate(days[days.length - 1])}`;
+  return {
+    labels: days.map((d) => `${dayNames[d.getUTCDay()]} ${shortDate(d)}`),
+    thisValues: days.map((d) => byDate[key(d)]?.usd ?? null),
+    lastValues: null,
+    lastYearValues: lastYearRaw.some((v) => v !== null) ? lastYearRaw : null,
+    thisLabel: rangeLabel,
+    lastLabel: null,
+    lastYearLabel: "vor 1 Jahr (gleicher Zeitraum)",
+    navLabel: rangeLabel,
   };
 }
 
@@ -3079,18 +3110,25 @@ function updateChart(range) {
     // archiveYearMatch kommt von oben (Funktionsscope) - "year-2025" etc. nutzen
     // dieselbe buildYearCompare()-Logik wie "yearly", nur mit explizitem Zieljahr statt
     // immer dem neuesten.
+    // Monat/KW: bei curveOffset 0 die normale Ansicht, ab 1 ein gleitendes
+    // Tages-Fenster (Nutzer-Anforderung 03.09.2026, 1 Woche pro Klick zurueck).
+    const dailyHist = latestData.history?.daily ?? [];
     const cmp =
       range === "daily"
-        ? buildDayCompare(latestData.history?.intraday ?? [], latestData.readoutTimeWeekly, latestData.history?.daily ?? [])
+        ? buildDayCompare(latestData.history?.intraday ?? [], latestData.readoutTimeWeekly, dailyHist)
         : range === "weekly"
-        ? buildWeekCompare(latestData.history?.daily ?? [], 0, latestData.history?.intraday ?? [], latestData.readoutTimeWeekly, latestData.history?.weekly ?? [])
+        ? (curveOffset > 0
+            ? buildDailyWindowCompare(dailyHist, curveOffset, 8)
+            : buildWeekCompare(dailyHist, 0, latestData.history?.intraday ?? [], latestData.readoutTimeWeekly, latestData.history?.weekly ?? []))
         : range === "monthly"
-        ? buildMonthCompare(latestData.history?.daily ?? [], curveOffset)
+        ? (curveOffset > 0
+            ? buildDailyWindowCompare(dailyHist, curveOffset, 31)
+            : buildMonthCompare(dailyHist))
         : buildYearCompare(latestData.history?.monthly ?? [], archiveYearMatch ? archiveYearMatch[1] : undefined);
 
     // Zu weit zurueckgeblaettert (z.B. nach einem Daten-Reload): auf aktuell
     // zuruecksetzen und neu zeichnen.
-    if (range === "monthly" && !cmp && curveOffset > 0) {
+    if ((range === "monthly" || range === "weekly") && !cmp && curveOffset > 0) {
       curveOffset = 0;
       return updateChart(range);
     }
@@ -3195,7 +3233,10 @@ function updateChart(range) {
       // feststeht ("nach Adam und Riese keine 24 Stunden" waeren es sonst). Die
       // Datengruppierung selbst (buildWeekCompare, Abrechnungstag-basiert) bleibt
       // unveraendert - nur die visuelle Positionierung im Chart aendert sich hier.
-      weeklyTimeAxis = range === "weekly";
+      // Im gescrollten KW-Zustand (curveOffset > 0) ist "cmp" ein reines
+      // Tages-Fenster ohne Wochenanker/Live-Punkt -> dort die einfache
+      // Kategorie-Achse wie bei Monat, nicht die ankerbasierte Zeit-Achse.
+      weeklyTimeAxis = range === "weekly" && curveOffset === 0;
       if (weeklyTimeAxis) {
         weeklyAnchorFraction = computeAnchorFraction(latestData.readoutTimeWeekly);
         dailyAnchorLines = labels.map((_, i) => i + weeklyAnchorFraction);
@@ -3484,17 +3525,20 @@ function updateChart(range) {
   });
 
   // Zurueck-Navigation NUR fuer das linke Kurvendiagramm (Nutzer-Anforderung
-  // 03.09.2026), getrennt von den Balkendiagramm-Pfeilen. Derzeit nur Monat:
-  // "◂" = ein Monat zurueck, "▸" = zurueck zum aktuellen Monat. "cmp" von oben
-  // ist hier nicht mehr im Scope (steckt im else-Block) - Monatsvergleich fuer
-  // die Pfeilzeile daher eigenstaendig neu berechnen.
+  // 03.09.2026), getrennt von den Balkendiagramm-Pfeilen. In Monat + KW:
+  // "◂" = 1 Woche weiter zurueck (gleitendes Tages-Fenster), "▸" = wieder vor
+  // bis zur Normalansicht. Nur Desktop (siehe #curveNav im @media-Block).
   const curveNav = document.getElementById("curveNav");
-  const curveMonthCmp = range === "monthly" ? buildMonthCompare(latestData.history?.daily ?? [], curveOffset) : null;
-  if (curveMonthCmp) {
+  if (range === "monthly" || range === "weekly") {
+    const winDays = range === "monthly" ? 31 : 8;
+    // Geht bei EINEM Schritt mehr noch ein Fenster? (buildDailyWindowCompare gibt
+    // null zurueck, sobald das Fensterende vor dem ersten Tag der Historie liegt.)
+    const canGoBack = !!buildDailyWindowCompare(latestData.history?.daily ?? [], curveOffset + 1, winDays);
+    const win = curveOffset > 0 ? buildDailyWindowCompare(latestData.history?.daily ?? [], curveOffset, winDays) : null;
     curveNav.classList.remove("hidden");
-    document.getElementById("curveNavLabel").textContent = curveMonthCmp.navLabel || "";
-    const olderExists = !!buildMonthCompare(latestData.history?.daily ?? [], curveOffset + 1);
-    document.getElementById("curvePrevBtn").style.visibility = olderExists ? "visible" : "hidden";
+    document.getElementById("curveNavLabel").textContent =
+      win ? win.navLabel : range === "monthly" ? "dieser Monat" : "diese Woche";
+    document.getElementById("curvePrevBtn").style.visibility = canGoBack ? "visible" : "hidden";
     document.getElementById("curveNextBtn").style.visibility = curveOffset > 0 ? "visible" : "hidden";
   } else {
     curveNav.classList.add("hidden");
