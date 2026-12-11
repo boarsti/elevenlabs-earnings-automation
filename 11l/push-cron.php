@@ -141,6 +141,19 @@ $subs = glob($dir . '/*.json') ?: [];
 $sent = 0;
 $gone = 0;
 
+// Abos die aelter als 180 Tage sind und nie erfolgreich gesendet wurden
+// praeventiv entfernen (iOS revoziert intern, gibt aber trotzdem 2xx zurueck).
+$maxAge = 180 * 24 * 3600;
+foreach ($subs as $file) {
+    if (basename($file)[0] === '_') continue;
+    $mtime = @filemtime($file);
+    if ($mtime && ($now - $mtime) > $maxAge) {
+        @unlink($file);
+        $gone++;
+    }
+}
+$subs = glob($dir . '/*.json') ?: [];
+
 foreach ($subs as $file) {
     if (basename($file)[0] === '_') {
         continue;
