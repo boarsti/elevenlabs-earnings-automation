@@ -35,3 +35,17 @@ jobs:
           ELEVENLABS_STORAGE_STATE: ${{ secrets.ELEVENLABS_STORAGE_STATE }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
         run: npm run collect
+
+      # Forecast-Check (Phase 3, 11.12.2026): liest Ist-Einnahmen dieser Woche vom
+      # Bridge-Endpunkt, schreibt sie mit Prognose-Vergleich in Forecast_Tracking,
+      # generiert via Claude Haiku eine 2-saetzige DE-Interpretation (einmal pro Woche
+      # oder bei Anomalie >+-20%) und schreibt einen GitHub-Actions-Summary.
+      # continue-on-error: true damit ein Fehler hier den Collector-Lauf nicht bricht.
+      - name: Forecast check
+        continue-on-error: true
+        working-directory: ${{ github.workspace }}
+        env:
+          BRIDGE_URL: ${{ secrets.BRIDGE_URL }}
+          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python3 .github/scripts/forecast_check.py
