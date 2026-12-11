@@ -45,6 +45,15 @@ function doGet(e) {
   if (e?.parameter?.action === "writeTechRadar") {
     return writeTechRadar(e);
   }
+  if (e?.parameter?.action === "decisionLog") {
+    return jsonResponse(computeDecisionLog(), 200);
+  }
+  if (e?.parameter?.action === "writeDecisionLog") {
+    return writeDecisionLog(e);
+  }
+  if (e?.parameter?.action === "backtest") {
+    return jsonResponse(computeBacktest(), 200);
+  }
   return jsonResponse(computeSummary(), 200);
 }
 
@@ -1546,5 +1555,146 @@ function initForecastSheets() {
     Logger.log("Collector_Runs angelegt.");
   }
 
+  if (!ss.getSheetByName("Decision_Log")) {
+    const s = ss.insertSheet("Decision_Log");
+    s.getRange(1, 1, 1, 5).setValues([[
+      "date", "decision", "reasoning", "trigger_event", "review_date",
+    ]]);
+    s.setFrozenRows(1);
+    Logger.log("Decision_Log angelegt.");
+  }
+
   Logger.log("initForecastSheets abgeschlossen.");
+}
+
+// Liest alle Eintraege aus dem Decision_Log-Tab.
+function computeDecisionLog() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName("Decision_Log");
+  if (!sheet || sheet.getLastRow() < 2) return { entries: [] };
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0];
+  const entries = data.slice(1)
+    .map((row) => {
+      const obj = {};
+      headers.forEach((h, i) => { obj[h] = row[i]; });
+      return obj;
+    })
+    .filter((r) => r.date)
+    .map((r) => ({
+      date: r.date instanceof Date
+        ? Utilities.formatDate(r.date, "Europe/Berlin", "yyyy-MM-dd")
+        : String(r.date).slice(0, 10),
+      decision: r.decision || "",
+      reasoning: r.reasoning || "",
+      trigger_event: r.trigger_event || "",
+      review_date: r.review_date instanceof Date
+        ? Utilities.formatDate(r.review_date, "Europe/Berlin", "yyyy-MM-dd")
+        : String(r.review_date || "").slice(0, 10),
+    }));
+  return { entries };
+}
+
+// Schreibt einen neuen Eintrag in Decision_Log.
+// Parameter: decision, reasoning, trigger_event, review_date (opt.)
+function writeDecisionLog(e) {
+  const p = e?.parameter || {};
+  const decision = String(p.decision || "").slice(0, 300);
+  const reasoning = String(p.reasoning || "").slice(0, 500);
+  if (!decision) return jsonResponse({ ok: false, error: "decision ist Pflichtfeld" }, 400);
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName("Decision_Log");
+  if (!sheet) return jsonResponse({ ok: false, error: "Tab Decision_Log nicht gefunden. initForecastSheets() ausfuehren." }, 500);
+
+  const now = Utilities.formatDate(new Date(), "Europe/Berlin", "yyyy-MM-dd");
+  sheet.appendRow([
+    now,
+    decision,
+    reasoning,
+    String(p.trigger_event || ""),
+    String(p.review_date || ""),
+  ]);
+  return jsonResponse({ ok: true, date: now, decision: decision }, 200);
+}
+
+// Einmalig manuell ausfuehren, um den ersten Entscheidungslog-Eintrag zu schreiben.
+function seedDecisionLog() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName("Decision_Log");
+  if (!sheet) { Logger.log("Decision_Log nicht gefunden. initForecastSheets() zuerst."); return; }
+  if (sheet.getLastRow() > 1) { Logger.log("Decision_Log hat bereits Eintraege. Abbruch."); return; }
+  sheet.appendRow([
+    "2026-12-11",
+    "Prognose v1 eingefroren (Basis 37.400 EUR / Kons. 27.450 / Opt. 52.450 fuer 2027)",
+    "Einnahmen zeigen strukturelles V4-Muster (nicht saisonal bedingt). " +
+    "Martin/Conv-AI hat eigenen Wachstumspfad. Methodik: Monatsbudget / 4,333 Wochen, " +
+    "Bayesian Szenario-Tracking. Prognose wird jaehrlich ueberprueft.",
+    "Forecast-Monitoring-System Phase 0-3 abgeschlossen",
+    "2027-06-01",
+  ]);
+  Logger.log("seedDecisionLog: erster Eintrag geschrieben.");
+}
+
+// Backtest: liest WeeklyHistory und berechnet retrospektiv,
+// wie gut Prognose-Baender fuer vergangene Perioden gepasst haetten.
+// Vergleicht Ist-Werte mit einer vereinfachten Bandmethodik (Mittelwert +/- 1 Standardabweichung).
+function computeBacktest() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const rows = readWeeklyRows(ss);
+
+  // Vollstaendige Wochen mit positivem Betrag
+  const valid = rows
+    .filter((r) => r.DatumIso && Number(r.BetragEUR || 0) > 0)
+    .map((r) => ({
+      weekStart: String(r.DatumIso).slice(0, 10),
+      eur: round2(Number(r.BetragEUR || 0)),
+      year: parseInt(String(r.DatumIso).slice(0, 4), 10),
+    }))
+    .sort((a, b) => (a.weekStart < b.weekStart ? -1 : 1));
+
+  if (!valid.length) return { years: [], weeks: [] };
+
+  // Jahresweise aggregieren (Mittelwert, StdDev, Min, Max, Summe)
+  const byYear = {};
+  valid.forEach((w) => {
+    if (!byYear[w.year]) byYear[w.year] = [];
+    byYear[w.year].push(w.eur);
+  });
+
+  const years = Object.entries(byYear).map(([year, vals]) => {
+    const n = vals.length;
+    const sum = vals.reduce((a, b) => a + b, 0);
+    const mean = round2(sum / n);
+    const variance = vals.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / Math.max(n - 1, 1);
+    const stdDev = round2(Math.sqrt(variance));
+    return {
+      year: parseInt(year, 10),
+      weeks_count: n,
+      sum_eur: round2(sum),
+      mean_eur: mean,
+      stddev_eur: stdDev,
+      band_low: round2(Math.max(0, mean - stdDev)),
+      band_high: round2(mean + stdDev),
+      pct_in_band: round2(vals.filter((v) => v >= mean - stdDev && v <= mean + stdDev).length / n * 100),
+    };
+  });
+
+  // 2027-Prognose als Vergleich einfuegen
+  const fcSum = FORECAST_2027_V1.reduce((a, r) => a + r.base, 0);
+  const fcWeeks = FORECAST_2027_V1.length * 4.333;
+  const fcMean = round2(fcSum / fcWeeks);
+  years.push({
+    year: 2027,
+    weeks_count: null,
+    sum_eur: fcSum,
+    mean_eur: fcMean,
+    stddev_eur: null,
+    band_low: round2(FORECAST_2027_V1.reduce((a, r) => a + r.cons, 0) / fcWeeks),
+    band_high: round2(FORECAST_2027_V1.reduce((a, r) => a + r.opt, 0) / fcWeeks),
+    pct_in_band: null,
+    is_forecast: true,
+  });
+
+  return { years, weeks: valid };
 }

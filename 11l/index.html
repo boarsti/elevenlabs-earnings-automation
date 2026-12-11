@@ -970,6 +970,46 @@
              </tbody>
            </table>
          </div>
+
+         <!-- Backtest: Jahresvergleich Ist vs. Prognose-Methodik -->
+         <p class="text-xs muted mt-3 mb-1 font-medium">Backtest - Jahresvergleich</p>
+         <div id="btWrap" class="max-h-48 overflow-y-auto rounded-lg" style="border:1px solid var(--card-border); background:rgba(0,0,0,0.15); box-shadow: inset 0 0 8px rgba(0,0,0,0.25); padding:0 8px;">
+           <table class="w-full text-sm" style="table-layout:fixed;">
+             <colgroup><col style="width:48px;"><col style="width:60px;"><col style="width:68px;"><col style="width:68px;"><col style="width:68px;"><col></colgroup>
+             <thead class="muted text-left sticky top-0" style="background:var(--card-bg)">
+               <tr>
+                 <th class="py-1">Jahr</th>
+                 <th class="text-right">Summe</th>
+                 <th class="text-right">Band tief</th>
+                 <th class="text-right">Band hoch</th>
+                 <th class="text-right">KW in Band</th>
+                 <th class="text-right">Wochen</th>
+               </tr>
+             </thead>
+             <tbody id="btBody">
+               <tr><td colspan="6" class="py-2 text-center muted text-xs">Wird geladen...</td></tr>
+             </tbody>
+           </table>
+         </div>
+
+         <!-- Entscheidungslog -->
+         <p class="text-xs muted mt-3 mb-1 font-medium">Entscheidungslog</p>
+         <div id="dlWrap" class="max-h-48 overflow-y-auto rounded-lg" style="border:1px solid var(--card-border); background:rgba(0,0,0,0.15); box-shadow: inset 0 0 8px rgba(0,0,0,0.25); padding:0 8px;">
+           <table class="w-full text-sm" style="table-layout:fixed;">
+             <colgroup><col style="width:72px;"><col style="width:40%;"><col></colgroup>
+             <thead class="muted text-left sticky top-0" style="background:var(--card-bg)">
+               <tr>
+                 <th class="py-1">Datum</th>
+                 <th>Entscheidung</th>
+                 <th>Trigger</th>
+               </tr>
+             </thead>
+             <tbody id="dlBody">
+               <tr><td colspan="3" class="py-2 text-center muted text-xs">Wird geladen...</td></tr>
+             </tbody>
+           </table>
+         </div>
+
        </div>
     </section>
   </div>
@@ -4747,10 +4787,72 @@ function loadForecastTracking() {
       checkFcStale(weeks);
     })
     .catch(() => {
-      // Stille Fehlerbehandlung - zeigt statische Prognose-v1-Ansicht
       renderForecastChart([]);
       renderBayesGauge({ cons: 33, base: 34, opt: 33 });
     });
+  loadBacktest();
+  loadDecisionLog();
+}
+
+function loadBacktest() {
+  fetch("11l.php?action=backtest")
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((data) => renderBacktest(data.years || []))
+    .catch(() => {
+      const el = document.getElementById("btBody");
+      if (el) el.innerHTML = '<tr><td colspan="6" class="py-2 text-center muted text-xs">Fehler beim Laden.</td></tr>';
+    });
+}
+
+function renderBacktest(years) {
+  const el = document.getElementById("btBody");
+  if (!el) return;
+  if (!years.length) {
+    el.innerHTML = '<tr><td colspan="6" class="py-2 text-center muted text-xs">Keine historischen Daten.</td></tr>';
+    return;
+  }
+  el.innerHTML = years.map((y) => {
+    const isFc = y.is_forecast;
+    const rowStyle = isFc ? 'style="opacity:0.75; border-top:1px solid rgba(255,138,31,0.3);"' : '';
+    const yearLabel = isFc ? `${y.year} (Prog.)` : y.year;
+    const sumFmt = y.sum_eur ? `€${Math.round(y.sum_eur).toLocaleString("de")}` : "-";
+    const bandLow = y.band_low ? `€${Math.round(y.band_low)}` : "-";
+    const bandHigh = y.band_high ? `€${Math.round(y.band_high)}` : "-";
+    const inBand = y.pct_in_band != null ? `${y.pct_in_band}%` : "-";
+    const wks = y.weeks_count != null ? y.weeks_count : "-";
+    return `<tr ${rowStyle}>
+      <td class="py-1 font-num text-xs">${yearLabel}</td>
+      <td class="text-right font-num text-xs">${sumFmt}</td>
+      <td class="text-right font-num text-xs muted">${bandLow}</td>
+      <td class="text-right font-num text-xs muted">${bandHigh}</td>
+      <td class="text-right font-num text-xs">${inBand}</td>
+      <td class="text-right font-num text-xs muted">${wks}</td>
+    </tr>`;
+  }).join("");
+}
+
+function loadDecisionLog() {
+  fetch("11l.php?action=decisionLog")
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((data) => renderDecisionLog(data.entries || []))
+    .catch(() => {
+      const el = document.getElementById("dlBody");
+      if (el) el.innerHTML = '<tr><td colspan="3" class="py-2 text-center muted text-xs">Fehler beim Laden.</td></tr>';
+    });
+}
+
+function renderDecisionLog(entries) {
+  const el = document.getElementById("dlBody");
+  if (!el) return;
+  if (!entries.length) {
+    el.innerHTML = '<tr><td colspan="3" class="py-2 text-center muted text-xs">Noch keine Eintraege.</td></tr>';
+    return;
+  }
+  el.innerHTML = [...entries].reverse().map((e) => `<tr>
+    <td class="py-1 font-num text-xs muted">${e.date}</td>
+    <td class="py-1 text-xs" style="word-break:break-word; padding-right:6px;" title="${(e.reasoning || "").replace(/"/g, "&quot;")}">${e.decision}</td>
+    <td class="py-1 text-xs muted" style="word-break:break-word;">${e.trigger_event || ""}</td>
+  </tr>`).join("");
 }
 
 function checkFcStale(weeks) {

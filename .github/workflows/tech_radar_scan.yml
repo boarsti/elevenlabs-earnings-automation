@@ -1,0 +1,23 @@
+name: Tech Radar Scan (monatlich)
+
+on:
+  schedule:
+    # 1. jeden Monats um 07:00 UTC (08:00 Berlin-Zeit, Sommerzeit 09:00)
+    - cron: "0 7 1 * *"
+  workflow_dispatch: {}  # manueller Test-Start
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tech Radar Scan
+        continue-on-error: true
+        working-directory: ${{ github.workspace }}
+        env:
+          BRIDGE_URL: ${{ secrets.BRIDGE_URL }}
+          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python3 .github/scripts/tech_radar_scan.py
