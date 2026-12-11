@@ -5,7 +5,7 @@
 1. Auf `www.thorsten-schmidt.de` den Ordner **`11l/`** (Webroot) – falls noch nicht da.
 2. Aus dem lokalen `11l/` hochladen bzw. überschreiben:
    `index.html`, `11l.php`, `badge.php`, `auth.php`, `guard.php`, `subscribe.php`,
-   `push-cron.php`, `sw.js`, `manifest.webmanifest`,
+   `push-cron.php`, `collector-cron.php`, `sw.js`, `manifest.webmanifest`,
    `icon-180.png`, `icon-192.png`, `icon-512.png`, `vendor/` (ganzer Ordner:
    `tailwind.css`, `chart.umd.min.js`, `logo.png`), `.htaccess`, `config.php`
    *(NICHT nötig: `config.example.php`, `icon-source.png`, `tests/`, diese `DEPLOY.md`)*

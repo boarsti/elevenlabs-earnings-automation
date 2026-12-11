@@ -186,6 +186,93 @@ function buildFixture() {
   await page.click("#btnWeekly"); await page.waitForTimeout(400);
   assert((await nav()).curveOffset === 0, "curveOffset nach Tab-Wechsel = 0");
 
+  // Regression (Bugfix 09.09.2026): am Ende eines Wochenzyklus - wenn der
+  // aktuelle Tag im letzten Slot des 8-Tage-Rahmens sitzt (lastRealIdx === len-1)
+  // - fehlte die Fortfuehrung der orangenen Linie: sie endete am Morgen-Anker
+  // statt beim Live-Punkt "jetzt". Hier ein Fixture bauen, bei dem der Anker
+  // heute-7 liegt (heute selbst noch kein Rollover), updateChart('weekly')
+  // aufrufen und pruefen, dass "Diese Woche" einen Punkt rechts vom letzten
+  // Tages-Anker hat (Nachkomma-Anteil ~ aktuelle Uhrzeit / 24) und die x-Achse
+  // weit genug reicht, damit er nicht abgeschnitten wird.
+  console.log("\n# Wochenverlauf-Live-Punkt am Rahmenende (Regression 09.09.2026)");
+  await page.click("#btnWeekly"); await page.waitForTimeout(300);
+  const live = await page.evaluate(() => {
+    const isoDay = (d) => d.toISOString().slice(0, 10);
+    const now = new Date();
+    const readout = new Date(now); readout.setHours(9, 13, 0, 0);
+    const anchor = new Date(now); anchor.setDate(anchor.getDate() - 7); anchor.setHours(0, 0, 0, 0);
+    const daily = []; let cum = 5000;
+    for (let i = -21; i <= 0; i++) {
+      const d = new Date(now); d.setDate(d.getDate() + i); d.setHours(0, 0, 0, 0);
+      const du = 40 + ((i % 5) + 5) % 5 * 6; cum += du;
+      const fromAnchor = Math.round((d - anchor) / 864e5);
+      daily.push({ date: isoDay(d), usd: cum, tagesumsatzUsd: du, isWeekAnchor: fromAnchor <= 0 && fromAnchor % 7 === 0 });
+    }
+    const weekly = daily.filter((r) => r.isWeekAnchor).map((r) => ({ weekStart: r.date + "T05:13:00.000Z", eur: 300 }));
+    const intraday = [];
+    for (let t = readout.getTime() - 3 * 864e5; t <= now.getTime(); t += 15 * 60 * 1000) {
+      intraday.push({ ts: new Date(t).toISOString(), usd: Math.round(cum - (now.getTime() - t) / 864e5 * 60) });
+    }
+    latestData = {
+      ok: true, stale: false, readoutTimeWeekly: readout.toISOString(),
+      weekStartBalanceUsd: cum - 260, thisWeekUsdNet: 260, avgDailyUsd: 52,
+      history: { daily, weekly, monthly: [], yearly: [], intraday },
+    };
+    curveOffset = 0;
+    updateChart("weekly");
+    const inst = window.Chart.getChart(document.getElementById("historyChart"));
+    const ds = inst.data.datasets.find((d) => d.label === "Diese Woche");
+    const xs = ds.data.map((p) => (p && typeof p === "object" ? p.x : p));
+    const nowFrac = (now.getHours() + now.getMinutes() / 60) / 24;
+    return { lastX: xs[xs.length - 1], prevX: xs[xs.length - 2], axisMax: inst.options.scales.x.max, labelsLen: inst.data.labels.length, nowFrac };
+  });
+  assert(live.lastX > live.prevX + 0.15, `Live-Punkt liegt rechts vom letzten Tages-Anker (lastX=${live.lastX?.toFixed(2)}, prevX=${live.prevX?.toFixed(2)})`);
+  assert(Math.abs((live.lastX - Math.floor(live.lastX)) - live.nowFrac) < 0.1, `Live-Punkt sitzt bei der aktuellen Uhrzeit (frac=${(live.lastX - Math.floor(live.lastX)).toFixed(2)} vs now=${live.nowFrac.toFixed(2)})`);
+  assert(live.axisMax >= live.lastX, `x-Achse reicht bis zum Live-Punkt (max=${live.axisMax?.toFixed(2)} >= lastX=${live.lastX?.toFixed(2)})`);
+
+  // Regression (Bugfix 10.09.2026): "Wochenerlöse (letzte 12 Wochen)"-
+  // Balkendiagramm. Wenn isWeekAnchor-Flag (echter Zähler-Reset) und
+  // weekly[].weekStart (von ElevenLabs gemeldeter Rollover) für DIESELBE Woche
+  // einen Tag auseinanderliegen, entstand ein leerer "0 $"-Balken + ein
+  // zweiter, gleich beschrifteter Balken. Fixture mit genau diesem 1-Tag-Versatz
+  // bauen und prüfen, dass buildWeeklyBars() weder Null-Balken noch doppelte
+  // KW-Labels liefert.
+  console.log("\n# Wochenerlöse-Balken: doppelter Anker (Regression 10.09.2026)");
+  const wb = await page.evaluate(() => {
+    const isoDay = (d) => d.toISOString().slice(0, 10);
+    const now = new Date();
+    const daily = []; let cum = 3000;
+    // 12 Wochen à 7 Tage, Anker jeweils an Tag-Index 0 der Woche
+    for (let w = 0; w < 12; w++) {
+      for (let d = 0; d < 7; d++) {
+        const dt = new Date(now); dt.setDate(dt.getDate() - (12 * 7) + w * 7 + d); dt.setHours(0, 0, 0, 0);
+        const isReset = d === 0;
+        if (isReset) cum = 40 + w; // Zähler-Reset (fällt gegenüber Vortag)
+        else cum += 45;
+        daily.push({ date: isoDay(dt), usd: cum, tagesumsatzUsd: isReset ? 0 : 45, isWeekAnchor: isReset });
+      }
+    }
+    // weekly[].weekStart absichtlich EINEN Tag NACH dem echten Reset für jede
+    // Woche - exakt die Unschärfe aus den Echt-Daten (02.09. vs 03.09.).
+    const weekly = [];
+    for (let w = 0; w < 12; w++) {
+      const resetIdx = w * 7;
+      const dt = new Date(daily[resetIdx].date + "T00:00:00Z"); dt.setUTCDate(dt.getUTCDate() + 1);
+      weekly.push({ weekStart: dt.toISOString(), eur: 300 });
+    }
+    latestData = {
+      ok: true, stale: false, readoutTimeWeekly: daily[daily.length - 1].date + "T09:13:00.000Z",
+      weekStartBalanceUsd: 40, thisWeekUsdNet: 90, avgDailyUsd: 45,
+      history: { daily, weekly, monthly: [], yearly: [], intraday: [] },
+    };
+    const b = buildWeeklyBars(latestData, 0);
+    return { labels: b.labels, values: b.values.map((v) => Math.round(v)) };
+  });
+  console.log("  labels:", JSON.stringify(wb.labels));
+  console.log("  values:", JSON.stringify(wb.values));
+  assert(wb.values.every((v) => v > 0), `kein Null-Balken (${JSON.stringify(wb.values)})`);
+  assert(new Set(wb.labels).size === wb.labels.length, `keine doppelten KW-Labels (${JSON.stringify(wb.labels)})`);
+
   console.log("\n# Tag / Jahr / Gesamt (kein curveNav, kein Fehler)");
   for (const [id, name] of [["#btnDaily", "Tag"], ["#btnYearly", "Jahr"], ['[data-range="total"]', "Gesamt"]]) {
     await page.click(id); await page.waitForTimeout(500);

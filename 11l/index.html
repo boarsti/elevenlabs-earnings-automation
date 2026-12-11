@@ -2645,10 +2645,32 @@ function buildWeeklyBars(data, offset = 0) {
       .map((iso) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" }))
   );
   sorted.forEach((r) => { if (r.isWeekAnchor) anchorDateSet.add(r.date); });
-  const anchorIdx = [...anchorDateSet]
-    .sort()
-    .map((dateStr) => sorted.findIndex((r) => r.date === dateStr))
-    .filter((i) => i >= 0);
+  // Bugfix (10.09.2026, Nutzer-Feedback: "rechts ein Leerbalken - warum ist die
+  // KW36 nicht sichtbar?"): die beiden Ankerquellen koennen fuer DIESELBE Woche
+  // auf zwei benachbarte Tage zeigen - z.B. isWeekAnchor-Flag am 02.09. (echter
+  // Zaehler-Reset 528 $ -> 49 $) und weekly[].weekStart am 03.09. (der von
+  // ElevenLabs gemeldete Rollover-Zeitstempel laeuft bis ~1 Tag nach dem echten
+  // Reset). Ungefiltert entstand daraus ein 1-Tages-Segment (02.09., tages=0)
+  // als leerer "0 $"-Balken plus ein zweiter, gleich beschrifteter Balken fuer
+  // den Rest der Woche. Dieselbe Unschaerfe faengt buildWeekCompare() bereits mit
+  // snapToRealReset() ab - hier analog: jeden Anker auf den naechstgelegenen
+  // echten Zaehler-Abfall schnappen und danach entduplizieren.
+  const snapToRealReset = (idx) => {
+    for (let d = -1; d <= 2; d++) {
+      const c = idx + d;
+      if (c > 0 && c < sorted.length && Number(sorted[c].usd || 0) < Number(sorted[c - 1].usd || 0)) return c;
+    }
+    return idx;
+  };
+  const anchorIdx = [
+    ...new Set(
+      [...anchorDateSet]
+        .sort()
+        .map((dateStr) => sorted.findIndex((r) => r.date === dateStr))
+        .filter((i) => i >= 0)
+        .map(snapToRealReset)
+    ),
+  ].sort((a, b) => a - b);
   if (!anchorIdx.length) return null;
   const segments = anchorIdx.map((start, i) => {
     const segEnd = i + 1 < anchorIdx.length ? anchorIdx[i + 1] : sorted.length;
@@ -3030,6 +3052,11 @@ function updateChart(range) {
   // Skala, siehe Chat 20.08.2026).
   let weeklyTimeAxis = false;
   let weeklyAnchorFraction = 0;
+  // Obergrenze der numerischen x-Achse im Wochenchart - normalerweise
+  // labels.length, wird aber vom Live-Punkt (siehe unten) nach rechts erweitert,
+  // wenn der aktuelle Tag im letzten Slot liegt und die laufende Uhrzeit sonst
+  // hinter den Rand fiele.
+  let weeklyAxisMax = null;
   let dailyAnchorLines = null;
   let dailyAnchorLabel = null;
   // Echte Messzeitpunkte je Slot, nur in der Tagesansicht befuellt (Nutzer-Feedback
@@ -3280,12 +3307,23 @@ function updateChart(range) {
       // Sobald die naechste taegliche Ablesezeit erreicht wird, wird aus diesem Live-
       // Punkt automatisch (via naechstem buildWeekCompare()-Aufruf) ein neuer, fest
       // verankerter Punkt - und ein neuer Live-Punkt entsteht fuer den Tag danach.
+      // Bugfix (09.09.2026, Nutzer-Feedback: "der letzte Datenpunkt wird auf der
+      // orangenen Linie vom 09.09. um 9:13 gezeigt, richtig waere 23:08 - die
+      // Fortfuehrung der Linie fehlt ploetzlich"): der Live-Punkt wurde nur
+      // gesetzt, solange der letzte Ankertag NICHT der aeusserste Slot des
+      // Rahmens war (lastRealIdx < len-1). Genau am Ende eines Wochenzyklus
+      // (Tag 8, der aktuelle Tag sitzt im letzten Slot) fiel diese Bedingung weg
+      // und die Kurve endete am Morgen-Anker statt bei "jetzt". Bedingung
+      // entfernt; dafuer die x-Achse (siehe weeklyAxisMax / xScaleConfig) so weit
+      // ziehen, dass der Live-Punkt auch rechts vom letzten Tageslabel noch
+      // sichtbar bleibt (statt am Rand abgeschnitten zu werden).
       if (weeklyTimeAxis) {
         const lastRealIdx = cmp.thisValues.reduce((acc, v, i) => (v !== null && v !== undefined ? i : acc), -1);
-        if (lastRealIdx >= 0 && lastRealIdx < cmp.thisValues.length - 1) {
+        if (lastRealIdx >= 0) {
           const liveValue = (latestData.weekStartBalanceUsd ?? 0) + (latestData.thisWeekUsdNet ?? 0);
           const liveX = lastRealIdx + weeklyAnchorFraction + liveElapsedFractionToday(latestData.readoutTimeWeekly);
           thisWeekXY.splice(lastRealIdx + 1, 0, { x: liveX, y: liveValue });
+          weeklyAxisMax = Math.max(labels.length, liveX + 0.05);
         }
       }
       datasets = [
@@ -3425,7 +3463,7 @@ function updateChart(range) {
     ? {
         type: "linear",
         min: 0,
-        max: labels.length,
+        max: weeklyAxisMax ?? labels.length,
         ticks: {
           stepSize: 1,
           color: "#9aa0c7",
@@ -3471,7 +3509,11 @@ function updateChart(range) {
             // Tagesnamen mappen (Nutzer-Feedback 20.08.2026).
             title: (items) => {
               if (weeklyTimeAxis && items.length) {
-                const dayIdx = Math.floor(items[0].parsed.x);
+                // Der Live-Punkt kann nach Mitternacht rechts ueber das letzte
+                // Tageslabel hinausragen (x >= labels.length), solange der
+                // woechentliche Rollover noch aussteht - dann auf das letzte
+                // bekannte Tageslabel klemmen statt einen leeren Titel zu zeigen.
+                const dayIdx = Math.min(Math.floor(items[0].parsed.x), labels.length - 1);
                 return labels[dayIdx] ?? "";
               }
               return undefined;

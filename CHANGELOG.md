@@ -7,6 +7,84 @@ auf den zugehörigen Commit für Details.
 Dieses Projekt ist rein privat genutzt (kein öffentliches Hosting), daher kein
 formeller "Keep a Changelog"-Standard nötig — einfache, lesbare Liste reicht.
 
+## 2026-09-19: Neuer STRATO-Cron als Sicherheitsnetz gegen GitHub-Schedule-Lücken
+
+- **Symptom (Nutzer, 13.09.):** „warum wurden heute über Tag nur sehr wenige
+  Datenpunkte abgerufen?" - Intraday-Punkte/Tag brachen ab 11.09. nachmittags von
+  ~80-99 auf 60, dann 12, dann 10 ein.
+- **Diagnose:** Kein Bug im Collector - alle 100 zuletzt geprüften GitHub-Actions-
+  Läufe von `collect.yml` waren „success". Der `schedule`-Trigger (eigentlich alle
+  15 Min.) wurde seit dem 11.09. wiederholt für 2-3 Stunden am Stück
+  übersprungen/verzögert - eine von GitHub selbst dokumentierte Drosselung sehr
+  häufiger Schedule-Workflows bei hoher Plattformlast (bereits am 18.08. einmal in
+  kleinerem Ausmaß beobachtet, siehe Kommentar in `collect.yml`). Manuelle
+  `workflow_dispatch`-Läufe (Dashboard-Button „Daten jetzt neu laden") feuerten
+  dagegen im Log immer sofort.
+- **Fix/Ergänzung:** neues Skript `11l/collector-cron.php`, stündlich per
+  STRATO-Cron aufgerufen (`php <pfad>/collector-cron.php`, gleiche
+  CLI-Vertrauens-Konvention wie `push-cron.php`) - ruft denselben
+  `triggerCollector`-Endpunkt auf wie der Dashboard-Button. Ergänzt den
+  GitHub-Cron (ersetzt ihn nicht, STRATO kann hier nur stündlich statt alle
+  15 Min.), garantiert aber einen Boden von min. 24 zusätzlichen Läufen/Tag.
+  Sicherheits-Details: `docs/security/2026-09-19-collector-cron.md`.
+- Keine Auswirkung auf Tages-/Wochensummen (die kommen aus echten Ablesungen,
+  unabhängig von der Intraday-Dichte) - nur die Stundenverlauf-Kurve wird gröber,
+  wenn GitHub drosselt.
+
+## 2026-09-10: Wochenerlöse-Balken: Leerbalken durch doppelten Wochenanker (Fix)
+
+- **Symptom (Nutzer, KW-Ansicht):** Im Balkendiagramm „Wochenerlöse (letzte
+  12 Wochen)" stand rechts ein leerer **„0 $"-Balken** (als „KW36" beschriftet),
+  daneben der korrekte laufende Balken mit Prognose. Bekannter, bisher nur
+  aufgeschobener Fehler (Notiz vom 03.09.).
+- **Ursache:** `buildWeeklyBars` bezieht Wochenanker aus zwei Quellen und
+  vereinigt sie stur: dem `isWeekAnchor`-Flag (echter Zähler-Reset, 02.09.:
+  528 $ → 49 $) **und** `weekly[].weekStart` von ElevenLabs (gemeldeter Rollover,
+  03.09. 09:13). Für die aktuelle Woche lagen beide **einen Tag auseinander** →
+  ein 1-Tages-Segment (02.09., `tagesumsatzUsd` = 0 am Rollover-Tag) wurde als
+  eigener „0 $"-Balken gezeichnet, der Rest der Woche als zweiter „KW36"-Balken.
+  Ältere Wochen waren nicht betroffen, weil dort beide Quellen denselben Tag
+  nennen (oder nur eine Quelle existiert).
+- **Fix (`11l/index.html`):** `buildWeeklyBars` bekommt dieselbe
+  `snapToRealReset()`-Logik wie `buildWeekCompare` - jeder Anker wird auf den
+  nächstgelegenen echten Zähler-Abfall (`usd < Vortag`, Fenster -1..+2 Tage)
+  geschnappt, danach werden identische Anker-Indizes entdupliziert. Nebeneffekt:
+  einige ältere Balken verschieben sich minimal, weil ihr Anker jetzt exakt auf
+  dem realen Reset sitzt statt auf dem gemeldeten Datum - dieselbe Korrektur, die
+  das linke Kurvendiagramm längst anwendet (beide Diagramme sind jetzt konsistent).
+- **Verifiziert** mit `11l/tests/chart-render.js` (neuer Abschnitt „Wochenerlöse-
+  Balken: doppelter Anker"): Fixture mit gezieltem 1-Tag-Versatz zwischen
+  `isWeekAnchor` und `weekly[].weekStart`, geprüft dass `buildWeeklyBars` weder
+  Null-Balken noch doppelte KW-Labels liefert. Ohne den Fix schlägt der Test fehl
+  (12 Balken → 0/270/0/270…, KW-Labels doppelt); zusätzlich gegen die echten
+  Bridge-Daten geprüft (`values` ohne Null, `labels` eindeutig).
+- Offen/zur Klärung: Der laufende Balken heißt „KW36" (ISO-Woche seines
+  Starttags 02.09.), der `Woche`-Tab-Knopf zeigt dagegen „KW37"
+  (ISO-Woche von heute). Vorbestehende Namenskonvention, kein Teil dieses Fixes.
+- Kein Sicherheits- oder Datenfluss-Effekt (reine Client-Darstellung).
+
+## 2026-09-09: Wochenverlauf: Live-Punkt fehlte am Rahmenende (Fix)
+
+- **Symptom (Nutzer, KW37):** Um 23:08 endete die orange „Diese Woche"-Kurve am
+  Morgen-Anker vom 09.09. (09:13 Ablesezeit) statt bei „jetzt". Die Fortführung
+  der Linie zum Live-Punkt fehlte.
+- **Ursache:** Der zusätzliche Live-Punkt wurde nur gesetzt, solange der letzte
+  Tages-Anker **nicht** im äußersten Slot des Rahmens sitzt
+  (`lastRealIdx < len-1`). Genau am Ende eines Wochenzyklus (Tag 8, aktueller Tag
+  ganz rechts) fiel diese Bedingung weg. Trat nur an den letzten 1-2 Tagen jeder
+  Abrechnungswoche auf, deshalb „plötzlich".
+- **Fix (`11l/index.html`):** Bedingung auf `lastRealIdx >= 0` reduziert. Neue
+  Variable `weeklyAxisMax` zieht die numerische x-Achse so weit nach rechts, dass
+  ein Live-Punkt jenseits des letzten Tageslabels sichtbar bleibt statt am Rand
+  abgeschnitten zu werden. Tooltip-Titel klemmt für Live-Punkte nach Mitternacht
+  (x ≥ `labels.length`, Rollover noch offen) auf das letzte bekannte Tageslabel.
+- **Verifiziert** mit `11l/tests/chart-render.js` (neuer Abschnitt „Wochenverlauf-
+  Live-Punkt am Rahmenende"): Fixture mit Anker heute-7, headless gerendert,
+  prüft dass „Diese Woche" einen Punkt rechts vom letzten Anker mit Nachkomma-
+  Anteil ≈ aktuelle Uhrzeit/24 hat und die x-Achse bis dorthin reicht.
+- Kein Sicherheits- oder Datenfluss-Effekt (reine Client-Darstellung, keine neuen
+  Endpunkte/Tokens/API-Aufrufe).
+
 ## 2026-09-03 — Verlauf Monat + KW: durch die Historie scrollen (getestet)
 
 - Nach dem Perioden-Wechsel zeigte das linke Kurvendiagramm im „Monat"- und
