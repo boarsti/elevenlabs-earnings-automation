@@ -772,6 +772,7 @@
                 localStorage vermerkte Besuchszeitpunkt des News-Tabs. -->
            <span id="newsUnreadBadge" class="hidden" style="position:absolute; top:3px; right:6px; width:7px; height:7px; border-radius:50%; background:#FF8A1F;"></span>
          </button>
+         <button id="tabForecastBtn" class="tab-strip-btn" role="tab">Prognose 2027</button>
        </div>
        <div id="payoutsView" class="hidden mt-3">
         <!-- Steuerlicher/unabhängiger Nachweis (Nutzer-Feedback 20.08.2026): erzeugt
@@ -897,6 +898,78 @@
           <a href="https://claude.ai/code/artifact/cf6b75dd-e53d-40db-a93f-8ac87aadaa3b" target="_blank" rel="noopener" class="muted text-sm font-medium hover:text-white">Werbezeitraum prüfen ↗</a>
         </div>
         <div id="frChips" class="flex flex-wrap gap-1.5 mt-2"></div>
+       </div>
+
+       <!-- Prognose-2027-Tab (Phase 2, 11.12.2026): Forecast-Band-Chart, Bayesian-Gauge,
+            implizite Rate als Fruehindikator, Wochentracking-Tabelle und Link zur
+            Prognose-v1-Artefakt. Daten kommen via ?action=forecastTracking vom Bridge-
+            Endpunkt (hinter session_require + ACCESS_TOKEN). -->
+       <div id="forecastView" class="hidden mt-3">
+
+         <!-- Header: Versionsstempel, Stale-Warnung, Artifact-Link -->
+         <div class="flex items-center justify-between gap-3 flex-wrap mb-3">
+           <div class="flex items-center gap-2 flex-wrap">
+             <span class="text-xs muted">Prognose v1 · Stand 11.12.2026</span>
+             <span id="fcStaleWarn" class="hidden text-xs font-medium" style="color:#ef4444;">Daten veraltet (&gt;36h)</span>
+           </div>
+           <a href="https://claude.ai/artifact/LEWpMvjmbRyQnEmaTT8VvC" target="_blank" rel="noopener" class="muted text-sm font-medium hover:text-white">Prognose-Artefakt ↗</a>
+         </div>
+
+         <!-- Jahresziel-KPI-Kacheln (statisch aus Prognose v1) -->
+         <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:0.5rem; margin-bottom:0.75rem; text-align:center;">
+           <div style="background:rgba(255,255,255,0.04); border:1px solid var(--card-border); border-radius:0.5rem; padding:0.5rem 0.25rem;">
+             <div class="text-xs muted">Konservativ</div>
+             <div class="font-num font-semibold text-sm">€27.450</div>
+           </div>
+           <div style="background:rgba(255,138,31,0.08); border:1px solid rgba(255,138,31,0.4); border-radius:0.5rem; padding:0.5rem 0.25rem;">
+             <div class="text-xs muted">Basis</div>
+             <div class="font-num font-semibold text-sm text-amber">€37.400</div>
+           </div>
+           <div style="background:rgba(255,255,255,0.04); border:1px solid var(--card-border); border-radius:0.5rem; padding:0.5rem 0.25rem;">
+             <div class="text-xs muted">Optimistisch</div>
+             <div class="font-num font-semibold text-sm">€52.450</div>
+           </div>
+         </div>
+
+         <!-- Forecast-Band-Chart (Monatsebene 2027): Ist-Linie + Konfidenzband -->
+         <div style="position:relative; height:180px; margin-bottom:0.75rem;">
+           <canvas id="forecastChart"></canvas>
+         </div>
+
+         <!-- Bayesian-Gauge + Implizite-Rate-Mini-Chart nebeneinander -->
+         <div class="flex gap-3 flex-wrap mb-3">
+           <div style="flex:1; min-width:140px;">
+             <p class="text-xs muted mb-1 font-medium">Szenario-Wahrscheinlichkeit</p>
+             <div id="fcBayesGauge" class="text-xs"></div>
+           </div>
+           <div style="flex:1; min-width:140px;">
+             <p class="text-xs muted mb-1 font-medium">Implizite Rate (EUR/1k Zeichen)</p>
+             <div id="fcRateWrap" style="position:relative; height:60px;">
+               <canvas id="impliedRateChart"></canvas>
+             </div>
+             <p class="text-xs muted mt-1" style="font-size:0.6rem; opacity:0.7;">3+ Wochen &gt;5% Ruckgang = Fruehwarnung</p>
+           </div>
+         </div>
+
+         <!-- Wochentracking-Tabelle (Ist vs. Prognose, aus Forecast_Tracking-Tab) -->
+         <p class="text-xs muted mb-1 font-medium">Wochentracking 2027 (Ist vs. Prognose)</p>
+         <div class="max-h-48 overflow-y-auto rounded-lg" style="border:1px solid var(--card-border); background:rgba(0,0,0,0.15); box-shadow: inset 0 0 8px rgba(0,0,0,0.25); padding:0 8px;">
+           <table class="w-full text-sm" style="table-layout:fixed;">
+             <colgroup><col style="width:60px;"><col style="width:80px;"><col style="width:70px;"><col style="width:60px;"><col></colgroup>
+             <thead class="muted text-left sticky top-0" style="background:var(--card-bg)">
+               <tr>
+                 <th class="py-1">KW</th>
+                 <th class="text-right">Ist EUR</th>
+                 <th class="text-right">Basis</th>
+                 <th class="text-right">Abw.</th>
+                 <th class="text-right">Kommentar</th>
+               </tr>
+             </thead>
+             <tbody id="fcTrackingBody">
+               <tr><td colspan="5" class="py-2 text-center muted text-xs">Noch keine Daten fur 2027.</td></tr>
+             </tbody>
+           </table>
+         </div>
        </div>
     </section>
   </div>
@@ -3735,8 +3808,8 @@ document.getElementById("curveNextBtn").addEventListener("click", () => {
 // Themen als EINE Browser-Tab-Optik zusammenfassen, siehe .tab-strip-Klasse). Karte
 // ist immer sichtbar (Nutzer-Korrektur 25.08.2026: kein Ein-/Ausklapp-Mechanismus
 // mehr), Ferienradar ist der Default-Tab.
-const PAYOUT_TABS = { payouts: "payoutsView", voices: "voicesView", ferien: "ferienView", news: "newsView" };
-const PAYOUT_TAB_BTNS = { payouts: "tabPayoutsBtn", voices: "tabVoicesBtn", ferien: "tabFerienBtn", news: "tabNewsBtn" };
+const PAYOUT_TABS = { payouts: "payoutsView", voices: "voicesView", ferien: "ferienView", news: "newsView", forecast: "forecastView" };
+const PAYOUT_TAB_BTNS = { payouts: "tabPayoutsBtn", voices: "tabVoicesBtn", ferien: "tabFerienBtn", news: "tabNewsBtn", forecast: "tabForecastBtn" };
 function showPayoutTab(tab) {
   Object.entries(PAYOUT_TABS).forEach(([key, viewId]) => {
     document.getElementById(viewId).classList.toggle("hidden", key !== tab);
@@ -3768,6 +3841,11 @@ document.getElementById("tabVoicesBtn").addEventListener("click", (e) => {
 document.getElementById("tabFerienBtn").addEventListener("click", (e) => {
   e.stopPropagation();
   showPayoutTab("ferien");
+});
+document.getElementById("tabForecastBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  showPayoutTab("forecast");
+  loadForecastTracking();
 });
 
 // Ungelesen-Badge fuer den News-Tab (Nutzer-Anforderung 21.08.2026, eigener
@@ -4630,6 +4708,230 @@ setInterval(tick, POLL_INTERVAL_MS);
 
   frRender();
 })();
+
+// ============================================================
+// Forecast-Tracking (Phase 2, 11.12.2026)
+// ============================================================
+
+// Monatliche Prognose-Werte v1 - deckungsgleich mit FORECAST_2027_V1 in Code.gs.
+// Aenderungen hier muessen auch dort nachgezogen werden.
+const FC_2027_MONTHS = [
+  { m: "Jan", cons: 1850, base: 2350, opt: 3350 },
+  { m: "Feb", cons: 2400, base: 3100, opt: 4350 },
+  { m: "Mar", cons: 1950, base: 2500, opt: 3500 },
+  { m: "Apr", cons: 1750, base: 2250, opt: 3150 },
+  { m: "Mai", cons: 2050, base: 2650, opt: 3700 },
+  { m: "Jun", cons: 2000, base: 2600, opt: 3650 },
+  { m: "Jul", cons: 2150, base: 2750, opt: 3850 },
+  { m: "Aug", cons: 1700, base: 2250, opt: 3100 },
+  { m: "Sep", cons: 2250, base: 2900, opt: 4100 },
+  { m: "Okt", cons: 2600, base: 3350, opt: 4700 },
+  { m: "Nov", cons: 3500, base: 5500, opt: 7750 },
+  { m: "Dez", cons: 3250, base: 5200, opt: 7250 },
+];
+
+let fcChartInstance = null;
+let fcRateChartInstance = null;
+
+function loadForecastTracking() {
+  fetch("11l.php?action=forecastTracking")
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((data) => {
+      const weeks = data.weeks || [];
+      const weights = data.scenario_weights || { cons: 33, base: 34, opt: 33 };
+      const trend = data.implied_rate_trend || [];
+      renderForecastChart(weeks);
+      renderBayesGauge(weights);
+      renderImpliedRateChart(trend);
+      renderFcTrackingTable(weeks);
+      checkFcStale(weeks);
+    })
+    .catch(() => {
+      // Stille Fehlerbehandlung - zeigt statische Prognose-v1-Ansicht
+      renderForecastChart([]);
+      renderBayesGauge({ cons: 33, base: 34, opt: 33 });
+    });
+}
+
+function checkFcStale(weeks) {
+  const staleEl = document.getElementById("fcStaleWarn");
+  if (!staleEl) return;
+  const withData = weeks.filter((w) => w.actual_eur > 0);
+  if (!withData.length) return;
+  // Stale wenn der letzte Datenpunkt mehr als 10 Tage zurueckliegt
+  // (1 Woche Sampling + 3 Tage Puffer vor echtem Alarm)
+  const last = withData[withData.length - 1];
+  const ageMs = Date.now() - new Date(last.week_start).getTime();
+  staleEl.classList.toggle("hidden", ageMs < 10 * 24 * 3600 * 1000);
+}
+
+function renderForecastChart(weeks) {
+  const ctx = document.getElementById("forecastChart");
+  if (!ctx) return;
+
+  // Monats-Ist aus woechen tlichen Tracking-Daten aggregieren
+  const monthActuals = {};
+  weeks.forEach((w) => {
+    if (!w.actual_eur || w.actual_eur <= 0) return;
+    const mon = String(w.week_start).slice(0, 7);
+    if (!mon.startsWith("2027")) return;
+    monthActuals[mon] = (monthActuals[mon] || 0) + w.actual_eur;
+  });
+
+  const labels = FC_2027_MONTHS.map((m) => m.m);
+  const consData = FC_2027_MONTHS.map((m) => m.cons);
+  const baseData = FC_2027_MONTHS.map((m) => m.base);
+  const optData = FC_2027_MONTHS.map((m) => m.opt);
+  const actualData = FC_2027_MONTHS.map((_, i) => {
+    const key = "2027-" + String(i + 1).padStart(2, "0");
+    return monthActuals[key] != null ? Math.round(monthActuals[key]) : null;
+  });
+
+  if (fcChartInstance) {
+    fcChartInstance.data.datasets[3].data = actualData;
+    fcChartInstance.update("none");
+    return;
+  }
+
+  const sharedLine = { pointRadius: 0, borderWidth: 1.5, tension: 0.3 };
+  fcChartInstance = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        { ...sharedLine, label: "Optimistisch", data: optData, borderColor: "rgba(255,138,31,0.3)", borderDash: [4, 3], fill: 2, backgroundColor: "rgba(255,138,31,0.07)" },
+        { ...sharedLine, label: "Basis", data: baseData, borderColor: "#FF8A1F", borderWidth: 2, fill: false },
+        { ...sharedLine, label: "Konservativ", data: consData, borderColor: "rgba(255,138,31,0.3)", borderDash: [4, 3], fill: false },
+        { label: "Ist-Werte", data: actualData, borderColor: "#4ade80", backgroundColor: "#4ade80", borderWidth: 2, pointRadius: 5, pointHoverRadius: 7, fill: false, spanGaps: false },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 0 },
+      plugins: {
+        legend: {
+          display: true,
+          position: "top",
+          labels: { color: "rgba(255,255,255,0.5)", boxWidth: 12, font: { size: 10 } },
+        },
+        tooltip: {
+          callbacks: {
+            label: (c) => c.dataset.label + ": €" + (c.parsed.y ?? 0).toLocaleString("de-DE"),
+          },
+        },
+      },
+      scales: {
+        x: { ticks: { color: "rgba(255,255,255,0.4)", font: { size: 10 } }, grid: { color: "rgba(255,255,255,0.05)" } },
+        y: {
+          ticks: {
+            color: "rgba(255,255,255,0.4)",
+            font: { size: 10 },
+            callback: (v) => "€" + v.toLocaleString("de-DE"),
+          },
+          grid: { color: "rgba(255,255,255,0.05)" },
+        },
+      },
+    },
+  });
+}
+
+function renderBayesGauge(weights) {
+  const el = document.getElementById("fcBayesGauge");
+  if (!el) return;
+  const noData = !weights.cons && !weights.opt;
+  const rows = [
+    { label: "Konservativ", pct: weights.cons, color: "rgba(255,138,31,0.4)" },
+    { label: "Basis", pct: weights.base, color: "#FF8A1F" },
+    { label: "Optimistisch", pct: weights.opt, color: "rgba(74,222,128,0.6)" },
+  ];
+  el.innerHTML =
+    rows
+      .map(
+        (r) => `<div class="flex items-center gap-2 mb-1">
+      <span style="width:72px;color:rgba(255,255,255,0.5);">${r.label}</span>
+      <div style="flex:1;height:8px;background:rgba(255,255,255,0.08);border-radius:4px;overflow:hidden;">
+        <div style="height:100%;width:${r.pct}%;background:${r.color};border-radius:4px;transition:width 0.4s;"></div>
+      </div>
+      <span class="font-num" style="width:32px;text-align:right;color:rgba(255,255,255,0.6);">${r.pct}%</span>
+    </div>`
+      )
+      .join("") +
+    (noData
+      ? `<p style="color:rgba(255,255,255,0.3);font-size:0.6rem;margin-top:0.25rem;">Noch keine Ist-Daten - Gleichverteilung</p>`
+      : "");
+}
+
+function renderImpliedRateChart(trend) {
+  const wrap = document.getElementById("fcRateWrap");
+  const ctx = document.getElementById("impliedRateChart");
+  if (!ctx || !wrap) return;
+  if (!trend || !trend.length) {
+    wrap.innerHTML = '<p style="font-size:0.6rem;color:rgba(255,255,255,0.3);padding-top:1rem;text-align:center;">Noch keine Daten</p>';
+    return;
+  }
+  const labels = trend.map((t) => String(t.week_start).slice(5));
+  const vals = trend.map((t) => t.implied_rate);
+
+  if (fcRateChartInstance) {
+    fcRateChartInstance.data.labels = labels;
+    fcRateChartInstance.data.datasets[0].data = vals;
+    fcRateChartInstance.update("none");
+    return;
+  }
+  fcRateChartInstance = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{ data: vals, borderColor: "#FF8A1F", backgroundColor: "rgba(255,138,31,0.1)", borderWidth: 1.5, pointRadius: 2, fill: "origin", tension: 0.3 }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 0 },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (c) => "EUR/1k: " + (c.parsed.y ?? 0).toFixed(4) } },
+      },
+      scales: {
+        x: { ticks: { display: false }, grid: { display: false } },
+        y: {
+          ticks: { color: "rgba(255,255,255,0.4)", font: { size: 9 }, callback: (v) => v.toFixed(3) },
+          grid: { color: "rgba(255,255,255,0.05)" },
+        },
+      },
+    },
+  });
+}
+
+function renderFcTrackingTable(weeks) {
+  const tbody = document.getElementById("fcTrackingBody");
+  if (!tbody) return;
+  const rows = weeks.filter((w) => String(w.week_start).startsWith("2027"));
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="py-2 text-center muted text-xs">Noch keine Daten fur 2027.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows
+    .map((w) => {
+      const dev = w.deviation_pct || 0;
+      const devColor = w.actual_eur > 0 ? (dev > 20 ? "#4ade80" : dev < -20 ? "#ef4444" : "rgba(255,255,255,0.5)") : "rgba(255,255,255,0.3)";
+      const devStr = w.actual_eur > 0 ? (dev >= 0 ? "+" : "") + dev.toFixed(1) + "%" : "-";
+      const kw = w.week_start ? (() => {
+        const d = new Date(w.week_start);
+        const start = new Date(d.getFullYear(), 0, 1);
+        return "KW" + Math.ceil(((d - start) / 86400000 + start.getDay() + 1) / 7);
+      })() : "-";
+      return `<tr>
+        <td class="py-1 font-num text-xs">${kw}</td>
+        <td class="text-right font-num text-xs">${w.actual_eur > 0 ? "€" + w.actual_eur.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "-"}</td>
+        <td class="text-right font-num text-xs muted">€${(w.forecast_base || 0).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="text-right font-num text-xs" style="color:${devColor};">${devStr}</td>
+        <td class="text-right text-xs muted" style="max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${(w.comment || "").replace(/"/g, "&quot;")}">${w.comment || ""}</td>
+      </tr>`;
+    })
+    .join("");
+}
 </script>
 </body>
 </html>

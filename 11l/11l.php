@@ -18,7 +18,7 @@ header('Cache-Control: no-store');
 // Gültiges Session-Cookie nötig (401 -> die Seite zeigt das Login-Overlay).
 session_require();
 
-$allowedActions = ['', 'voiceEarnings', 'triggerCollector'];
+$allowedActions = ['', 'voiceEarnings', 'triggerCollector', 'forecastTracking'];
 $action = isset($_GET['action']) ? (string) $_GET['action'] : '';
 
 if (!in_array($action, $allowedActions, true)) {
