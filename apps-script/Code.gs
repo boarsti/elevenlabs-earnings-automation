@@ -34,6 +34,17 @@ function doGet(e) {
   if (e?.parameter?.action === "voiceEarnings") {
     return jsonResponse(computeVoiceEarnings(), 200);
   }
+  if (e?.parameter?.action === "forecastTracking") {
+    return jsonResponse(computeForecastTracking(), 200);
+  }
+  // Schreibzugriffe fuer CI-Step (forecast_check) und Schedule-Agent (via GitHub Actions Dispatch).
+  // Hinter ACCESS_TOKEN, identisch zu allen anderen Endpunkten - kein neuer Angriffsvektor.
+  if (e?.parameter?.action === "writeForecastActual") {
+    return writeForecastActual(e);
+  }
+  if (e?.parameter?.action === "writeTechRadar") {
+    return writeTechRadar(e);
+  }
   return jsonResponse(computeSummary(), 200);
 }
 
@@ -1327,4 +1338,213 @@ function backfillHistoricalIndustryNews() {
     sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, 5).setValues(newRows);
   }
   Logger.log(`Rueckwirkende Branchennews: ${newRows.length} neue Eintraege hinzugefuegt.`);
+}
+
+// ============================================================================
+// Forecast-Tracking (Phase 1 — Forecast-Monitoring-System, 11.12.2026)
+// ============================================================================
+
+// Prognose-Werte v1 (Stand 11.12.2026, Artefakt Version 3).
+// Eingefroren als Referenz — Revisionen werden als v2, v3 ... ergaenzt.
+const FORECAST_2027_V1 = [
+  { month: "2027-01", cons: 1850, base: 2350, opt: 3350 },
+  { month: "2027-02", cons: 2400, base: 3100, opt: 4350 },
+  { month: "2027-03", cons: 1950, base: 2500, opt: 3500 },
+  { month: "2027-04", cons: 1750, base: 2250, opt: 3150 },
+  { month: "2027-05", cons: 2050, base: 2650, opt: 3700 },
+  { month: "2027-06", cons: 2000, base: 2600, opt: 3650 },
+  { month: "2027-07", cons: 2150, base: 2750, opt: 3850 },
+  { month: "2027-08", cons: 1700, base: 2250, opt: 3100 },
+  { month: "2027-09", cons: 2250, base: 2900, opt: 4100 },
+  { month: "2027-10", cons: 2600, base: 3350, opt: 4700 },
+  { month: "2027-11", cons: 3500, base: 5500, opt: 7750 },
+  { month: "2027-12", cons: 3250, base: 5200, opt: 7250 },
+];
+
+// Liefert Wochen-Forecast (Monatsbudget / 4,333 Wochen) fuer ein gegebenes Datum.
+function getForecastForWeek(weekStartIso) {
+  if (!weekStartIso) return null;
+  const month = String(weekStartIso).slice(0, 7);
+  const f = FORECAST_2027_V1.find((r) => r.month === month);
+  if (!f) return null;
+  const wpm = 4.333;
+  return { cons: round2(f.cons / wpm), base: round2(f.base / wpm), opt: round2(f.opt / wpm) };
+}
+
+// Liest Forecast_Tracking, berechnet Bayesian-Szenario-Gewichte und implizite Rate-Trend.
+function computeForecastTracking() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName("Forecast_Tracking");
+  if (!sheet || sheet.getLastRow() < 2) {
+    return { weeks: [], scenario_weights: { cons: 33, base: 34, opt: 33 }, implied_rate_trend: [] };
+  }
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0];
+  const rows = data.slice(1).map((row) => {
+    const obj = {};
+    headers.forEach((h, i) => { obj[h] = row[i]; });
+    return obj;
+  }).filter((r) => r.week_start);
+
+  // Bayesian-Szenario-Gewichtung: wie viele Wochen lagen in welchem Korridor?
+  let inCons = 0, inBase = 0, inOpt = 0;
+  rows.forEach((r) => {
+    const a = Number(r.actual_eur || 0);
+    if (a <= 0) return;
+    if (a <= Number(r.forecast_cons || 0)) inCons++;
+    else if (a >= Number(r.forecast_opt || 0)) inOpt++;
+    else inBase++;
+  });
+  const total = inCons + inBase + inOpt || 1;
+  const weights = {
+    cons: round2((inCons / total) * 100),
+    base: round2((inBase / total) * 100),
+    opt: round2((inOpt / total) * 100),
+  };
+
+  // Implizite Rate-Trend (letzte 12 Wochen mit Daten).
+  const rateTrend = rows
+    .filter((r) => Number(r.actual_eur || 0) > 0 && Number(r.chars_total || 0) > 0)
+    .slice(-12)
+    .map((r) => ({
+      week_start: r.week_start,
+      implied_rate: round2((Number(r.actual_eur) / (Number(r.chars_total) / 1000))),
+    }));
+
+  return {
+    weeks: rows.map((r) => ({
+      week_start: r.week_start instanceof Date
+        ? Utilities.formatDate(r.week_start, "Europe/Berlin", "yyyy-MM-dd")
+        : String(r.week_start).slice(0, 10),
+      actual_eur: Number(r.actual_eur || 0),
+      chars_total: Number(r.chars_total || 0),
+      implied_rate_eur_per_1000: Number(r.implied_rate_eur_per_1000 || 0),
+      forecast_cons: Number(r.forecast_cons || 0),
+      forecast_base: Number(r.forecast_base || 0),
+      forecast_opt: Number(r.forecast_opt || 0),
+      deviation_pct: Number(r.deviation_pct || 0),
+      anomaly_class: r.anomaly_class || "",
+      comment: r.comment || "",
+    })),
+    scenario_weights: weights,
+    implied_rate_trend: rateTrend,
+  };
+}
+
+// Schreibt tatsaechlichen Wochenwert aus dem CI-Step in Forecast_Tracking.
+// Parameter: week_start (ISO), actual_eur, chars_total, comment (optional).
+// Sicherheit: hinter ACCESS_TOKEN in doGet() - kein zusaetzlicher Schutz noetig.
+function writeForecastActual(e) {
+  const p = e?.parameter || {};
+  const weekStart = String(p.week_start || "").slice(0, 10);
+  const actualEur = parseFloat(p.actual_eur || "0");
+  const charsTotal = parseInt(p.chars_total || "0", 10);
+  const comment = String(p.comment || "");
+
+  if (!weekStart || !/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) {
+    return jsonResponse({ ok: false, error: "week_start fehlt oder ungueltig (YYYY-MM-DD)" }, 400);
+  }
+
+  const forecast = getForecastForWeek(weekStart);
+  const fCons = forecast ? forecast.cons : 0;
+  const fBase = forecast ? forecast.base : 0;
+  const fOpt = forecast ? forecast.opt : 0;
+  const deviationPct = fBase > 0 ? round2(((actualEur - fBase) / fBase) * 100) : 0;
+  const impliedRate = charsTotal > 0 ? round2(actualEur / (charsTotal / 1000)) : 0;
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName("Forecast_Tracking");
+  if (!sheet) {
+    return jsonResponse({ ok: false, error: "Tab Forecast_Tracking nicht gefunden. initForecastSheets() ausfuehren." }, 500);
+  }
+
+  // Existierende Zeile fuer diese Woche aktualisieren oder neue anfuegen.
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0];
+  const weekCol = headers.indexOf("week_start");
+  let existingRow = -1;
+  for (let i = 1; i < data.length; i++) {
+    const cell = data[i][weekCol];
+    const cellStr = cell instanceof Date
+      ? Utilities.formatDate(cell, "Europe/Berlin", "yyyy-MM-dd")
+      : String(cell).slice(0, 10);
+    if (cellStr === weekStart) { existingRow = i + 1; break; }
+  }
+
+  const rowData = [weekStart, actualEur, charsTotal, impliedRate, fCons, fBase, fOpt, deviationPct, "", comment];
+  if (existingRow > 0) {
+    sheet.getRange(existingRow, 1, 1, rowData.length).setValues([rowData]);
+  } else {
+    sheet.appendRow(rowData);
+  }
+
+  return jsonResponse({ ok: true, week_start: weekStart, actual_eur: actualEur, deviation_pct: deviationPct }, 200);
+}
+
+// Schreibt einen neuen Tech-Radar-Eintrag (via GitHub Actions Dispatch vom Schedule-Agent).
+// Parameter: source, title, relevance (HOCH/MITTEL/NIEDRIG), category, recommendation.
+function writeTechRadar(e) {
+  const p = e?.parameter || {};
+  const source = String(p.source || "");
+  const title = String(p.title || "");
+  if (!source || !title) {
+    return jsonResponse({ ok: false, error: "source und title sind Pflichtfelder" }, 400);
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName("Tech_Radar");
+  if (!sheet) {
+    return jsonResponse({ ok: false, error: "Tab Tech_Radar nicht gefunden. initForecastSheets() ausfuehren." }, 500);
+  }
+
+  const now = Utilities.formatDate(new Date(), "Europe/Berlin", "yyyy-MM-dd");
+  sheet.appendRow([
+    now,
+    source,
+    title,
+    String(p.relevance || "MITTEL"),
+    String(p.category || ""),
+    "NEU",
+    String(p.recommendation || ""),
+  ]);
+
+  return jsonResponse({ ok: true, date: now, title: title }, 200);
+}
+
+// Einmalig manuell ausfuehren (Apps Script Editor > Funktion auswaehlen > Ausfuehren),
+// um die drei neuen Tabs mit korrekten Spaltenueberschriften anzulegen.
+// Idempotent: vorhandene Tabs werden nicht ueberschrieben.
+function initForecastSheets() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  if (!ss.getSheetByName("Forecast_Tracking")) {
+    const s = ss.insertSheet("Forecast_Tracking");
+    s.getRange(1, 1, 1, 10).setValues([[
+      "week_start", "actual_eur", "chars_total", "implied_rate_eur_per_1000",
+      "forecast_cons", "forecast_base", "forecast_opt",
+      "deviation_pct", "anomaly_class", "comment",
+    ]]);
+    s.setFrozenRows(1);
+    Logger.log("Forecast_Tracking angelegt.");
+  }
+
+  if (!ss.getSheetByName("Tech_Radar")) {
+    const s = ss.insertSheet("Tech_Radar");
+    s.getRange(1, 1, 1, 7).setValues([[
+      "date", "source", "title", "relevance", "category", "status", "recommendation",
+    ]]);
+    s.setFrozenRows(1);
+    Logger.log("Tech_Radar angelegt.");
+  }
+
+  if (!ss.getSheetByName("Collector_Runs")) {
+    const s = ss.insertSheet("Collector_Runs");
+    s.getRange(1, 1, 1, 5).setValues([[
+      "timestamp", "status", "duration_sec", "datapoints", "notes",
+    ]]);
+    s.setFrozenRows(1);
+    Logger.log("Collector_Runs angelegt.");
+  }
+
+  Logger.log("initForecastSheets abgeschlossen.");
 }
